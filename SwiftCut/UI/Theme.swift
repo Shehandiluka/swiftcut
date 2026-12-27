@@ -2,13 +2,12 @@ import CoreTransferable
 import PhotosUI
 import SwiftUI
 
-/// A mid-dark grey room so footage reads true, with one colour per kind of track, as on an edit log.
+/// Neutral graphite, so the only colour on screen is the footage. White means chosen, blue means act.
 enum Theme {
-    static let base = Color(UIColor(hex: "23262E")), surface = Color(UIColor(hex: "2F333D")), raised = Color(UIColor(hex: "3D424F"))
-    static let text = Color(UIColor(hex: "F4F2EC")), quiet = Color(UIColor(hex: "A9AEBB"))
-    static let head = Color(UIColor(hex: "FFC53D"))          // the playhead, and whatever is chosen
-    static let video = Color(UIColor(hex: "3E7CB1")), words = Color(UIColor(hex: "E0527A")), sound = Color(UIColor(hex: "4FA36B")), layer = Color(UIColor(hex: "8A6FD1"))
-    static let ink = Color(UIColor(hex: "23262E"))
+    static let base = Color(UIColor(hex: "0C0D0F")), surface = Color(UIColor(hex: "16181C")), raised = Color(UIColor(hex: "24272D")), line = Color.white.opacity(0.08)
+    static let text = Color(UIColor(hex: "F4F5F7")), quiet = Color(UIColor(hex: "8D939E"))
+    static let accent = Color(UIColor(hex: "3D7BFF")), ink = Color(UIColor(hex: "0C0D0F"))
+    static let words = Color(UIColor(hex: "8C4F44")), sound = Color(UIColor(hex: "17404C")), wave = Color(UIColor(hex: "6FC7DE")), effect = Color(UIColor(hex: "57498C")), video = Color(UIColor(hex: "2B2F37"))
 }
 extension Color { init(hexString: String) { self.init(UIColor(hex: hexString)) } }
 
@@ -43,22 +42,27 @@ func bring(_ items: [PhotosPickerItem], into id: UUID, progress: @MainActor (Int
 }
 
 struct BigButton: ButtonStyle {
-    var fill = Theme.head, ink = Theme.ink
+    var fill = Theme.accent, ink = Color.white
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 52)
-            .background(fill, in: RoundedRectangle(cornerRadius: 10)).opacity(configuration.isPressed ? 0.75 : 1)
+        configuration.label.font(.system(size: 16, weight: .semibold)).foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 50)
+            .background(fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
+struct Press: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.scaleEffect(configuration.isPressed ? 0.94 : 1).opacity(configuration.isPressed ? 0.7 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed) } }
 struct Busy: View {
     var text: String; var value: Double?; var cancel: (() -> Void)?
     var body: some View {
         ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea()
+            Color.black.opacity(0.6).ignoresSafeArea()
             VStack(spacing: 16) {
-                if let v = value { ProgressView(value: min(1, max(0, v))).tint(Theme.head) } else { ProgressView().tint(Theme.head) }
-                Text(text).font(.subheadline).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-                if let cancel { Button(L("නවත්තන්න", "Cancel"), action: cancel).foregroundStyle(Theme.head) }
-            }.padding(24).frame(maxWidth: 280).background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
+                ZStack {
+                    Circle().stroke(Theme.raised, lineWidth: 4)
+                    if let v = value { Circle().trim(from: 0, to: min(1, max(0.01, v))).stroke(Theme.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90)); Text("\(Int(v * 100))").font(.system(size: 15, weight: .semibold).monospacedDigit()) }
+                    else { ProgressView().tint(.white) }
+                }.frame(width: 56, height: 56)
+                Text(text).font(.system(size: 14)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+                if let cancel { Button(L("නවත්තන්න", "Cancel"), action: cancel).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.quiet) }
+            }.padding(26).frame(minWidth: 190, maxWidth: 270).background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
     }
 }
@@ -68,15 +72,29 @@ extension View {
     }
 }
 
-extension Look { var name: String {
-    switch self { case .none: return L("මුල් එක", "Original"); case .vivid: return L("දීප්ත", "Vivid"); case .warm: return L("උණුසුම්", "Warm"); case .cool: return L("සිසිල්", "Cool"); case .film: return L("ෆිල්ම්", "Film"); case .teal: return L("සිනමා", "Cinema"); case .mono: return L("කළු සුදු", "Mono"); case .noir: return L("නොයාර්", "Noir"); case .fade: return L("මැකුණු", "Faded"); case .sunset: return L("හවස", "Sunset"); case .dreamy: return L("සිහින", "Dreamy"); case .crisp: return L("පැහැදිලි", "Crisp") } } }
-extension Fx { var name: String {
-    switch self { case .none: return L("නැත", "None"); case .pulse: return L("ගැස්ම", "Pulse"); case .shake: return L("හෙල්ලෙන", "Shake"); case .rgb: return "RGB"; case .glitch: return L("ග්ලිච්", "Glitch"); case .vhs: return "VHS"; case .flash: return L("ෆ්ලෑෂ්", "Flash"); case .strobe: return L("ස්ට්‍රෝබ්", "Strobe"); case .mirror: return L("කණ්ණාඩිය", "Mirror"); case .drift: return L("හෙමින් ළං", "Slow zoom"); case .blurIn: return L("පැහැදිලි වෙන", "Blur in") } } }
-extension TransitionKind { var name: String {
-    switch self { case .none: return L("නැත", "None"); case .dissolve: return L("දියවෙන", "Dissolve"); case .slide: return L("පැත්තට", "Slide"); case .slideUp: return L("උඩට", "Slide up"); case .push: return L("තල්ලුව", "Push"); case .zoom: return L("සූම්", "Zoom"); case .spin: return L("කැරකෙන", "Spin"); case .wipe: return L("පිස්සුම", "Wipe"); case .circle: return L("රවුම", "Circle"); case .blur: return L("බ්ලර්", "Blur"); case .flash: return L("ෆ්ලෑෂ්", "Flash"); case .glitch: return L("ග්ලිච්", "Glitch") } } }
-extension Blend { var name: String {
-    switch self { case .normal: return L("සාමාන්‍ය", "Normal"); case .screen: return "Screen"; case .multiply: return "Multiply"; case .overlay: return "Overlay"; case .softLight: return "Soft light"; case .add: return "Add"; case .darken: return "Darken"; case .lighten: return "Lighten"; case .difference: return "Difference" } } }
-extension TextAnim { var name: String {
-    switch self { case .none: return L("නැත", "None"); case .fade: return L("මතුවෙන", "Fade"); case .pop: return L("පොප්", "Pop"); case .rise: return L("උඩට", "Rise"); case .typewriter: return L("ටයිප්", "Type"); case .bounce: return L("පනින", "Bounce") } } }
-extension WordStyle { var name: String {
-    switch self { case .none: return L("නැත", "None"); case .colour: return L("පාට", "Colour"); case .box: return L("කොටුව", "Box"); case .grow: return L("ලොකු", "Grow"); case .oneByOne: return L("එකින් එක", "One by one") } } }
+enum Haptic {
+    private static let tick = UISelectionFeedbackGenerator(), bump = UIImpactFeedbackGenerator(style: .light)
+    @MainActor static func select() { tick.selectionChanged() }
+    @MainActor static func snap() { bump.impactOccurred() }
+}
+
+extension Look {
+    var name: String { switch self { case .none: return "Original"; case .teal: return "Teal & Orange"; default: return rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
+    static let groups: [(String, [Look])] = [("Cinema", [.teal, .moody, .film, .midnight, .bleach, .emerald]), ("Life", [.portrait, .golden, .vivid, .crisp, .warm, .cool, .ocean]), ("Soft", [.dreamy, .pastel, .rose, .fade, .sunset]), ("Retro", [.vintage, .cinnamon, .chrome, .neon]), ("Mono", [.mono, .noir, .silver])]
+}
+extension Fx {
+    var name: String { switch self { case .none: return "None"; case .rgb: return "RGB split"; case .vhs: return "VHS"; case .drift: return "Slow zoom"; case .blurIn: return "Focus in"; case .zoomBlur: return "Zoom blur"; case .leak: return "Light leak"; case .bars: return "Scan lines"; case .kaleido: return "Kaleido"; case .edges: return "Neon edge"; case .motion: return "Motion blur"; case .soul: return "Echo"; default: return rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
+    static let groups: [(String, [Fx])] = [("Motion", [.pulse, .drift, .shake, .zoomBlur, .soul, .bulge, .motion]), ("Retro", [.vhs, .grain, .bars, .halftone, .pixel]), ("Glitch", [.glitch, .rgb, .strobe, .flash]), ("Light", [.leak, .edges, .spectrum, .dim, .blurIn]), ("Mirror", [.mirror, .kaleido])]
+}
+extension TransitionKind {
+    var name: String { switch self { case .none: return "None"; case .slideUp: return "Slide up"; case .pushUp: return "Push up"; case .fadeBlack: return "Fade to black"; case .circle: return "Iris"; default: return rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
+    static let groups: [(String, [TransitionKind])] = [("Basic", [.dissolve, .fadeBlack, .blur, .flash]), ("Camera", [.whip, .warp, .zoom, .spin, .push, .pushUp]), ("Shape", [.wipe, .circle, .split, .blinds, .slide, .slideUp]), ("Style", [.ink, .glitch, .pixel])]
+}
+extension Blend { var name: String { self == .softLight ? "Soft light" : rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
+extension TextAnim { var name: String { self == .zoomOut ? "Zoom" : self == .typewriter ? "Type" : rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
+extension WordStyle { var name: String { switch self { case .none: return "None"; case .colour: return "Colour"; case .box: return "Box"; case .grow: return "Grow"; case .oneByOne: return "One by one" } } }
+extension Ease { var name: String { switch self { case .smooth: return "Smooth"; case .linear: return "Linear"; case .slowIn: return "Ease in"; case .slowOut: return "Ease out"; case .overshoot: return "Overshoot" } } }
+extension MaskShape {
+    var name: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    var icon: String { switch self { case .none: return "nosign"; case .line: return "rectangle.bottomhalf.filled"; case .mirror: return "rectangle.split.1x2"; case .circle: return "circle.fill"; case .rect: return "rectangle.portrait.fill"; case .heart: return "heart.fill"; case .star: return "star.fill" } }
+}

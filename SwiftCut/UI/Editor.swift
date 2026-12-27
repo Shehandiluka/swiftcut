@@ -2,7 +2,7 @@ import AVFoundation
 import Combine
 import SwiftUI
 
-enum Pick: Equatable { case none, clip(UUID), overlay(UUID), text(UUID), audio(UUID), joint(UUID) }
+enum Pick: Equatable { case none, clip(UUID), overlay(UUID), text(UUID), audio(UUID), joint(UUID), effect(UUID) }
 
 /// Kept apart from the editor so that a moving playhead redraws only what follows it.
 final class Clock: ObservableObject { @Published var t = 0.0 }
@@ -14,6 +14,10 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
     @Published var problem: String?
+    @Published var busy: String?
+    @Published var busyValue: Double?
+    @Published var note: String?
+    @Published var arranging = false
     let clock = Clock()
     let player = AVPlayer()
 
@@ -70,6 +74,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         case .overlay(let i): return project.overlays.contains { $0.id == i }
         case .text(let i): return project.texts.contains { $0.id == i }
         case .audio(let i): return project.audios.contains { $0.id == i }
+        case .effect(let i): return project.effects.contains { $0.id == i }
         }
     }
 
@@ -133,6 +138,8 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     }
     var text: TextItem? { if case .text(let i) = pick { return project.texts.first { $0.id == i } }; return nil }
     var audio: AudioItem? { if case .audio(let i) = pick { return project.audios.first { $0.id == i } }; return nil }
+    var effect: FxItem? { if case .effect(let i) = pick { return project.effects.first { $0.id == i } }; return nil }
+    func liveEffect(_ f: (inout FxItem) -> Void) { if let x = effect { live { p in if let i = p.effects.firstIndex(where: { $0.id == x.id }) { f(&p.effects[i]) } } } }
     static func change(_ id: UUID, in p: inout Project, _ f: (inout Clip) -> Void) {
         if let i = p.clips.firstIndex(where: { $0.id == id }) { f(&p.clips[i]) } else if let i = p.overlays.firstIndex(where: { $0.id == id }) { f(&p.overlays[i]) }
     }
@@ -192,9 +199,15 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         let t = TextItem(text: s, start: clock.t, duration: 3, style: style)
         edit { $0.texts.append(t) }; pick = .text(t.id)
     }
+    func addEffect(_ f: Fx) {
+        if case .effect = pick { liveEffect { $0.fx = f }; settle(); return }
+        let x = FxItem(fx: f, start: clock.t, duration: max(0.5, min(3, project.duration - clock.t)))
+        edit { $0.effects.append(x) }; pick = .effect(x.id)
+    }
     func addAudio(_ a: AudioItem) {
         var a = a; a.start = clock.t
         if project.mainEnd > clock.t { a.duration = min(a.total, project.mainEnd - clock.t) }
+        if a.duration < 0.05 { a.duration = a.total }
         edit { $0.audios.append(a) }; pick = .audio(a.id)
     }
     func setCaptions(_ items: [TextItem]) { edit { p in p.texts.removeAll(where: \.isCaption); p.texts += items } }
@@ -216,6 +229,12 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
             }
             a.keys = []; b.keys = []; a.pose = x.pose(at: 0); b.pose = x.pose(at: l)
             p.texts.replaceSubrange(i...i, with: [a, b]) }
+        case .effect(let id): edit { p in
+            guard let i = p.effects.firstIndex(where: { $0.id == id }) else { return }
+            let x = p.effects[i], l = t - x.start
+            guard l > 0.1, l < x.duration - 0.1 else { return }
+            var a = x, b = x; b.id = UUID(); a.duration = l; b.start = t; b.duration = x.duration - l
+            p.effects.replaceSubrange(i...i, with: [a, b]) }
         case .audio(let id): edit { p in
             guard let i = p.audios.firstIndex(where: { $0.id == id }) else { return }
             let x = p.audios[i], l = t - x.start
@@ -237,6 +256,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
             case .overlay(let i): p.overlays.removeAll { $0.id == i }
             case .text(let i): p.texts.removeAll { $0.id == i }
             case .audio(let i): p.audios.removeAll { $0.id == i }
+            case .effect(let i): p.effects.removeAll { $0.id == i }
             case .joint(let i): Editor.change(i, in: &p) { $0.transition = Transition() }
             case .none: break
             }
@@ -250,10 +270,11 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
             case .overlay(let i): if var c = p.overlays.first(where: { $0.id == i }) { c.id = id; c.start += c.duration; p.overlays.append(c) }
             case .text(let i): if var c = p.texts.first(where: { $0.id == i }) { c.id = id; c.start += c.duration; p.texts.append(c) }
             case .audio(let i): if var c = p.audios.first(where: { $0.id == i }) { c.id = id; c.start += c.duration; p.audios.append(c) }
+            case .effect(let i): if var c = p.effects.first(where: { $0.id == i }) { c.id = id; c.start += c.duration; p.effects.append(c) }
             default: break
             }
         }
-        switch s { case .clip: pick = .clip(id); case .overlay: pick = .overlay(id); case .text: pick = .text(id); case .audio: pick = .audio(id); default: break }
+        switch s { case .clip: pick = .clip(id); case .overlay: pick = .overlay(id); case .text: pick = .text(id); case .audio: pick = .audio(id); case .effect: pick = .effect(id); default: break }
     }
     func moveClip(_ by: Int) {
         guard case .clip(let id) = pick, let i = project.clips.firstIndex(where: { $0.id == id }), project.clips.indices.contains(i + by) else { return }
@@ -272,6 +293,95 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         }
     }
 
+    // MARK: whole-clip tools
+    var muted: Bool { !project.clips.isEmpty && project.clips.allSatisfy { $0.volume == 0 || !$0.media.hasAudio } }
+    func muteAll() { let on = muted; edit { p in for i in p.clips.indices { p.clips[i].volume = on ? 1 : 0 } } }
+    /// Holds the frame under the playhead for three seconds.
+    func freeze() async {
+        guard let c = clip, c.media.kind == .video else { return }
+        let s = start(of: c.id), l = min(max(0, clock.t - s), c.duration - 0.02)
+        do {
+            let g = AVAssetImageGenerator(asset: AVURLAsset(url: Store.url(project.id, c.media.file)))
+            g.appliesPreferredTrackTransform = true; g.requestedTimeToleranceBefore = .zero; g.requestedTimeToleranceAfter = CMTime(seconds: 0.05, preferredTimescale: 600)
+            let img = try await g.image(at: Builder.time(c.sourceStart + c.sourceOffset(at: l))).image
+            let u = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try UIImage(cgImage: img).jpegData(compressionQuality: 0.95)?.write(to: u); defer { try? FileManager.default.removeItem(at: u) }
+            var f = c; f.id = UUID(); f.media = try Store.importImage(u, into: project.id); f.sourceStart = 0; f.sourceDuration = 3; f.speed = 1; f.curve = []; f.pose = c.pose(at: l); f.keys = []
+            edit { p in
+                func put(_ list: inout [Clip], over: Bool) {
+                    guard let i = list.firstIndex(where: { $0.id == c.id }) else { return }
+                    f.start = c.start + l
+                    if let (a, b) = c.split(at: l) { var b = b; if over { b.start += 3 }; f.transition = Transition(); list.replaceSubrange(i...i, with: [a, f, b]) }
+                    else if l < 0.1 { f.transition = Transition(); if over { list[i].start += 3 }; list.insert(f, at: i) }
+                    else { f.transition = c.transition; list[i].transition = Transition(); list.insert(f, at: i + 1) }
+                }
+                put(&p.clips, over: false); put(&p.overlays, over: true)
+            }
+            if case .overlay = pick { pick = .overlay(f.id) } else { pick = .clip(f.id) }
+        } catch { problem = error.localizedDescription }
+    }
+    func reverse() async {
+        guard let c = clip, c.media.kind == .video else { return }
+        busy = L("Reverse කරනවා…", "Reversing…"); busyValue = 0
+        defer { busy = nil; busyValue = nil }
+        do {
+            let name = UUID().uuidString + ".mov", from = Store.url(project.id, c.media.file), to = Store.url(project.id, name)
+            try await Task.detached(priority: .userInitiated) { try await Reverser.run(from, to, start: c.sourceStart, length: c.sourceDuration) { v in Task { @MainActor [weak self] in if self?.busy != nil { self?.busyValue = v } } } }.value
+            var m = c.media; m.file = name; m.duration = c.sourceDuration; m.hasAudio = false
+            edit { Editor.change(c.id, in: &$0) { $0.media = m; $0.sourceStart = 0; $0.curve = $0.curve.reversed() } }
+        } catch { problem = error.localizedDescription }
+    }
+    func replace(with m: Media) {
+        guard let c = clip else { return }
+        edit { Editor.change(c.id, in: &$0) { x in
+            let want = x.duration
+            x.media = m; x.sourceStart = 0; x.curve = m.kind == .photo ? [] : x.curve
+            if m.kind == .photo { x.speed = 1; x.sourceDuration = want } else { let per = x.duration / x.sourceDuration; x.sourceDuration = min(m.duration, want / per) }
+        } }
+    }
+    /// Cuts out the parts of the main clips where nobody speaks.
+    func cutSilence() async {
+        busy = L("නිශ්ශබ්ද තැන් හොයනවා…", "Finding the silent parts…"); defer { busy = nil }
+        let before = project.duration; var next: [Clip] = [], cuts = 0
+        do {
+            for c in project.clips {
+                guard c.media.kind == .video, c.media.hasAudio, c.volume > 0, c.keys.isEmpty else { next.append(c); continue }
+                let u = Store.url(project.id, c.media.file)
+                let x = try await Task.detached { try await Listen.samples(u) }.value
+                let a = max(0, Int(c.sourceStart * Listen.rate)), b = min(x.count, Int((c.sourceStart + c.sourceDuration) * Listen.rate))
+                guard b > a else { next.append(c); continue }
+                let keep = Editor.spoken(Listen.speech(Array(x[a..<b])), length: c.sourceDuration)
+                if keep.isEmpty { next.append(c); continue }
+                for (i, s) in keep.enumerated() {
+                    var n = c; if i > 0 { n.id = UUID() }
+                    n.sourceStart = c.sourceStart + s.start; n.sourceDuration = s.length; n.curve = []
+                    n.transition = i == keep.count - 1 ? c.transition : Transition(); next.append(n)
+                }
+                cuts += keep.count - 1 + (keep[0].start > 0 ? 1 : 0) + (keep.last!.end < c.sourceDuration ? 1 : 0)
+            }
+            guard cuts > 0 else { note = L("කපන්න තරම් නිශ්ශබ්ද තැන් හම්බුණේ නැහැ.", "There were no silent parts long enough to cut."); return }
+            pick = .none; edit { $0.clips = next }
+            note = L("නිශ්ශබ්ද තැන් \(cuts)ක් කැපුවා. තත්පර \(String(format: "%.1f", before - project.duration))ක් අඩු වුණා.", "Cut \(cuts) silent parts and saved \(String(format: "%.1f", before - project.duration)) seconds.")
+        } catch { problem = error.localizedDescription }
+    }
+    nonisolated static func spoken(_ s: [Listen.Span], length: Double) -> [Listen.Span] {
+        var o: [Listen.Span] = []
+        for x in s {
+            let a = max(0, x.start - 0.12), b = min(length, x.end + 0.18)
+            if let l = o.last, a - l.end < 0.35 { o[o.count - 1].end = b } else if b - a > 0.2 { o.append(.init(start: a < 0.3 ? 0 : a, end: b)) }
+        }
+        if let l = o.last, length - l.end < 0.3 { o[o.count - 1].end = length }
+        return o
+    }
+    func importLut(_ u: URL) {
+        do {
+            guard Lut.load(u) != nil else { problem = L("මේක .cube 3D LUT file එකක් නෙවෙයි.", "This isn't a .cube 3D LUT file."); return }
+            let name = UUID().uuidString + ".cube"
+            try FileManager.default.copyItem(at: u, to: Store.url(project.id, name))
+            liveClip { $0.pro.grade.lut = name; $0.pro.grade.lutAmount = 1 }; settle()
+        } catch { problem = error.localizedDescription }
+    }
+
     // MARK: trimming, from the state at the start of the drag
     func trim(_ s: Pick, from o: Project, head: Bool, by d: Double) {
         live { p in
@@ -287,6 +397,9 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
                 guard let x = o.audios.first(where: { $0.id == id }), let i = p.audios.firstIndex(where: { $0.id == id }) else { return }
                 if head { let m = min(max(d, -min(x.start, x.sourceStart)), x.duration - 0.2); p.audios[i].start = x.start + m; p.audios[i].sourceStart = x.sourceStart + m; p.audios[i].duration = x.duration - m }
                 else { p.audios[i].duration = min(max(0.2, x.duration + d), x.total - x.sourceStart) }
+            case .effect(let id):
+                guard let x = o.effects.first(where: { $0.id == id }), let i = p.effects.firstIndex(where: { $0.id == id }) else { return }
+                if head { let m = min(max(d, -x.start), x.duration - 0.2); p.effects[i].start = x.start + m; p.effects[i].duration = x.duration - m } else { p.effects[i].duration = max(0.2, x.duration + d) }
             default: break
             }
         }
@@ -312,6 +425,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         case .overlay(let id): guard let c = o.overlays.first(where: { $0.id == id }) else { return false }; from = c.start; len = c.duration; me = id
         case .text(let id): guard let c = o.texts.first(where: { $0.id == id }) else { return false }; from = c.start; len = c.duration; me = id
         case .audio(let id): guard let c = o.audios.first(where: { $0.id == id }) else { return false }; from = c.start; len = c.duration; me = id
+        case .effect(let id): guard let c = o.effects.first(where: { $0.id == id }) else { return false }; from = c.start; len = c.duration; me = id
         default: return false
         }
         var at = max(0, from + d), hit = false
@@ -320,6 +434,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
             if let i = p.overlays.firstIndex(where: { $0.id == me }) { p.overlays[i].start = at }
             if let i = p.texts.firstIndex(where: { $0.id == me }) { p.texts[i].start = at }
             if let i = p.audios.firstIndex(where: { $0.id == me }) { p.audios[i].start = at }
+            if let i = p.effects.firstIndex(where: { $0.id == me }) { p.effects[i].start = at }
         }
         return hit
     }

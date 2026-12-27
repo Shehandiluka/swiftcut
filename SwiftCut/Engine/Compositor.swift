@@ -11,14 +11,15 @@ final class Scene {
         var track: CMPersistentTrackID?       // nil for photos
         var orient: CGAffineTransform         // how the camera held the video
         var photo: URL?
+        var lut: URL?
         var into: Transition?
         var out: Transition?
         var end: Double { start + length }
         func on(_ t: Double) -> Bool { t >= start - 0.0005 && t < end - 0.0005 }
     }
-    let main: [Layer], overlays: [Layer], texts: [TextItem], background: String, best: Bool
-    init(main: [Layer], overlays: [Layer], texts: [TextItem], background: String, best: Bool) {
-        self.main = main; self.overlays = overlays; self.texts = texts; self.background = background; self.best = best
+    let main: [Layer], overlays: [Layer], texts: [TextItem], effects: [FxItem], background: String, best: Bool
+    init(main: [Layer], overlays: [Layer], texts: [TextItem], effects: [FxItem] = [], background: String, best: Bool) {
+        self.main = main; self.overlays = overlays; self.texts = texts; self.effects = effects; self.background = background; self.best = best
     }
 
     private static let photos: NSCache<NSURL, CIImage> = { let c = NSCache<NSURL, CIImage>(); c.countLimit = 12; return c }()
@@ -35,7 +36,9 @@ final class Scene {
         let live = main.filter { $0.on(t) }
         // The end of the video can fall a hair after the last clip: keep showing it rather than a black frame.
         let shown = live.isEmpty && !main.isEmpty && t >= main.last!.end - 0.05 && t < main.last!.end + 0.05 ? [main.last!] : live
-        for layer in shown {
+        // A splitting clip opens over the next one, so it is drawn last.
+        let order = shown.count == 2 && shown[0].out?.kind == .split ? [shown[1], shown[0]] : shown
+        for layer in order {
             guard let raw = picture(layer, t: t, frame: frame) else { continue }
             let local = min(max(0, t - layer.start), layer.length)
             var img = place(raw, layer.clip, local, size, blurBack: background == "blur", over: black)
@@ -52,11 +55,14 @@ final class Scene {
             let img = Scene.put(raw, layer.clip.pose(at: t - layer.start), size, fill: false)
             out = ImageWork.blend(img.cropped(to: canvas), over: out, layer.clip.blend).cropped(to: canvas)
         }
+        for f in effects where t >= f.start - 0.0005 && t < f.end - 0.0005 {
+            out = ImageWork.fx(out.cropped(to: canvas), f.fx, t: t - f.start, length: f.duration, amount: f.amount).composited(over: black).cropped(to: canvas)
+        }
         for item in texts where t >= item.start - 0.0005 && t < item.end - 0.0005 {
             let local = t - item.start
             guard let img = TextDrawing.image(item, at: local, canvas: size) else { continue }
-            let p = TextDrawing.animated(item.pose(at: local), item.style.anim, t: local, length: item.duration)
-            out = Scene.put(img, p, size, fill: false, natural: true).composited(over: out).cropped(to: canvas)
+            let p = TextDrawing.animated(item.pose(at: local), item.style.anim, out: item.style.extra.out, t: local, length: item.duration)
+            out = Scene.put(TextDrawing.moving(img, item.style, t: local), p, size, fill: false, natural: true).composited(over: out).cropped(to: canvas)
         }
         return out
     }
@@ -83,8 +89,10 @@ final class Scene {
         if c.cutout { img = ImageWork.cutout(img, photo: l.photo.map { "\($0.lastPathComponent)-\(c.quarterTurns)-\(c.flipped)" }, best: best) }
         if let k = c.chroma { img = ImageWork.chroma(img, k) }
         img = ImageWork.adjust(img, c.adjust)
+        img = ImageWork.grade(img, c.pro.grade, lut: l.lut.flatMap(Lut.load))
         img = ImageWork.look(img, c.look, c.lookAmount)
-        return ImageWork.fx(img, c.fx, t: t - l.start, length: l.length)
+        img = ImageWork.fx(img, c.fx, t: t - l.start, length: l.length, amount: c.pro.fxAmount)
+        return ImageWork.mask(img, c.pro.mask)
     }
 
     private func place(_ img: CIImage, _ c: Clip, _ local: Double, _ size: CGSize, blurBack: Bool, over black: CIImage) -> CIImage {
@@ -98,7 +106,7 @@ final class Scene {
             return front.composited(over: back.composited(over: black))
         }
         // Without a cut-out or a blend mode the clip carries its background with it, so transitions move the whole frame.
-        if c.cutout || c.chroma != nil || c.blend != .normal { return front }
+        if c.cutout || c.chroma != nil || c.blend != .normal || c.pro.mask.shape != .none { return front }
         return front.composited(over: black)
     }
 
@@ -152,6 +160,34 @@ final class Scene {
             let light = Float(entering ? max(0, 1 - (p - 0.5) * 2) : min(1, p * 2))
             if entering && p < 0.5 { return CIImage.empty() }
             return ImageWork.controls(img, 1, 1, light).cropped(to: c)
+        case .whip:
+            let f = CIFilter.motionBlur(); f.inputImage = img.clampedToExtent(); f.radius = Float(w * 0.09 * sin(p * .pi)); f.angle = 0
+            return (f.outputImage ?? img).cropped(to: c).transformed(by: CGAffineTransform(translationX: entering ? (1 - e) * w : -e * w, y: 0))
+        case .pushUp: return move(0, entering ? -(1 - e) * h : e * h)
+        case .warp:
+            let f = CIFilter.zoomBlur(); f.inputImage = ImageWork.scaled(img, entering ? 1.5 - 0.5 * e : 1 + 0.7 * e, about: mid).clampedToExtent(); f.center = mid; f.amount = Float(w / 1080 * 70 * sin(p * .pi))
+            return ImageWork.fade((f.outputImage ?? img).cropped(to: c), entering ? min(1, max(0, (p - 0.35) * 3)) : 1)
+        case .pixel:
+            let f = CIFilter.pixellate(); f.inputImage = img.clampedToExtent(); f.center = mid; f.scale = Float(max(1, w * 0.09 * sin(p * .pi)))
+            return ImageWork.fade((f.outputImage ?? img).cropped(to: c), entering ? (p > 0.5 ? 1 : 0) : 1)
+        case .split:
+            if entering { return img }
+            let l = img.cropped(to: CGRect(x: 0, y: 0, width: w / 2, height: h)), r = img.cropped(to: CGRect(x: w / 2, y: 0, width: w / 2, height: h))
+            return l.transformed(by: CGAffineTransform(translationX: -e * w / 2, y: 0)).composited(over: r.transformed(by: CGAffineTransform(translationX: e * w / 2, y: 0)))
+        case .blinds:
+            guard entering else { return img }
+            var m = CIImage(color: .black).cropped(to: c); let n = 9, bh = h / CGFloat(n)
+            for i in 0..<n { let q = min(1, max(0, e * 1.6 - Double(i) / Double(n) * 0.6)); if q > 0 { m = CIImage(color: .white).cropped(to: CGRect(x: 0, y: CGFloat(i) * bh, width: w, height: bh * CGFloat(q) + 1)).composited(over: m) } }
+            return masked(m)
+        case .ink:
+            guard entering, let n = CIFilter.randomGenerator().outputImage else { return img }
+            let soft = ImageWork.controls(n.transformed(by: CGAffineTransform(scaleX: w / 9, y: w / 9)).cropped(to: c.insetBy(dx: -w / 4, dy: -w / 4)), 0, 1).clampedToExtent().applyingGaussianBlur(sigma: Double(w) / 16).cropped(to: c)
+            let opaque = ImageWork.matrix(soft, r: (1, 1, 1), bias: (0, 0, 0)).composited(over: CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5)).cropped(to: c))
+            return masked(ImageWork.controls(opaque, 0, 9, Float(e * 1.3 - 0.65)))
+        case .fadeBlack:
+            let q = entering ? max(0, p * 2 - 1) : max(0, 1 - p * 2)
+            if entering && p < 0.5 { return CIImage.empty() }
+            return ImageWork.matrix(img, r: (q, q, q), bias: (0, 0, 0)).cropped(to: c)
         case .glitch:
             if entering && p < 0.5 { return CIImage.empty() }
             let k = 1 - abs(p - 0.5) * 2, step = (p * 8).rounded(.down)

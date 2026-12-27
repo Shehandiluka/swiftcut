@@ -6,31 +6,38 @@ final class UITests: XCTestCase {
     func start(_ a: String...) { continueAfterFailure = false; app = XCUIApplication(); app.launchArguments = a; app.launch() }
     func tap(_ label: String) {
         let b = app.buttons[label].firstMatch
-        for _ in 0..<6 where !(b.exists && b.frame.midX > 20 && b.frame.midX < app.frame.width - 20) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.94)).press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.94))) }
+        for _ in 0..<6 where !(b.exists && b.frame.midX > 50 && b.frame.midX < app.frame.width - 20) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.925)).press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.925))) }
         XCTAssertTrue(b.waitForExistence(timeout: 5), label); b.tap()
     }
     func testEditorJourney() {
         start("-demo", "-sinhala")
-        XCTAssertTrue(app.buttons["export"].waitForExistence(timeout: 60)); sleep(4); shot("1-editor")
-        app.buttons["play"].tap(); sleep(3); shot("2-playing"); app.buttons["play"].tap()
-        app.otherElements["preview"].firstMatch.tap(); sleep(1); shot("3-clip")
-        tap("Filters"); sleep(6); shot("4-filters"); app.buttons["දීප්ත"].firstMatch.tap(); app.buttons["done"].tap()
-        XCTAssertTrue(app.buttons["undo"].isEnabled); app.buttons["undo"].tap()
-        app.buttons["export"].tap(); sleep(1); shot("5-export"); app.buttons["runExport"].tap()
-        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 240)); sleep(2); shot("6-ready")
+        XCTAssertTrue(app.buttons["export"].waitForExistence(timeout: 60)); sleep(5); shot("01-editor")
+        app.buttons["play"].tap(); sleep(3); shot("02-playing"); app.buttons["play"].tap()
+        tap("Effects"); sleep(9); shot("03-effects"); app.buttons["done"].tap()
+        tap("Edit"); sleep(1); shot("04-clip")
+        tap("Filters"); sleep(5); shot("05-filters"); app.buttons["Moody"].firstMatch.tap(); sleep(1); app.buttons["done"].tap()
+        XCTAssertTrue(app.buttons["undo"].isEnabled)
+        tap("Adjust"); sleep(1); shot("06-adjust"); app.buttons["tab-HSL"].tap(); sleep(1); shot("07-hsl"); app.buttons["tab-Curves"].tap(); sleep(1); shot("08-curves"); app.buttons["done"].tap()
+        tap("Mask"); app.buttons["Circle"].firstMatch.tap(); sleep(2); shot("09-mask"); app.buttons["done"].tap(); app.buttons["undo"].tap()
+        app.buttons["back"].tap(); app.buttons["joint"].firstMatch.tap(); sleep(8); shot("10-transition"); app.buttons["done"].tap()
+        app.buttons["export"].tap(); sleep(1); shot("11-export"); app.buttons["runExport"].tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 400)); sleep(2); shot("12-ready")
     }
-    func testCaptionPanelAndText() {
+    func testPanels() {
         start("-demo", "-sinhala")
-        XCTAssertTrue(app.buttons["export"].waitForExistence(timeout: 60)); sleep(3)
-        tap("Captions"); sleep(1); shot("7-captions"); app.buttons["done"].tap()
-        tap("Canvas"); sleep(1); shot("8-canvas"); app.buttons["done"].tap()
-        app.buttons["close"].tap(); sleep(2); shot("9-home")
-        app.tabBars.buttons["Templates"].tap(); sleep(1); shot("10-templates")
-        app.swipeUp(); sleep(1); shot("10b-templates"); app.swipeDown()
-        app.buttons["learn"].tap(); sleep(1); shot("11-learn")
+        XCTAssertTrue(app.buttons["export"].waitForExistence(timeout: 60)); sleep(4)
+        tap("Captions"); sleep(7); shot("13-captions"); app.buttons["done"].tap()
+        tap("Text"); sleep(1); shot("14-text-group"); tap("Add text"); sleep(7); shot("15-text")
+        if app.keyboards.firstMatch.exists { app.buttons["හරි"].firstMatch.tap(); sleep(1) }
+        app.buttons["done"].tap(); tap("Style"); sleep(8); shot("16-style"); app.buttons["done"].tap(); app.buttons["back"].tap()
+        if app.buttons["back"].exists { app.buttons["back"].tap() }
+        tap("Audio"); tap("Sound FX"); sleep(1); shot("17-sfx"); app.buttons["done"].tap(); app.buttons["back"].tap()
+        app.buttons["close"].tap(); sleep(3); shot("18-home")
+        app.tabBars.buttons["Templates"].tap(); sleep(20); shot("19-templates")
+        app.buttons["උපන්දින සුබපැතුම්"].firstMatch.tap(); sleep(9); shot("20-template")
     }
-    func testEmptyEnglish() {
-        start("-english")
-        app.buttons["new"].tap(); sleep(2); shot("12-empty")
+    func testNewProjectEnglish() {
+        start("-english", "-nopicker")
+        app.buttons["new"].tap(); sleep(2); shot("21-empty"); app.buttons["close"].tap(); sleep(1); shot("22-home-english")
     }
 }

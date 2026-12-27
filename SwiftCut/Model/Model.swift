@@ -24,7 +24,68 @@ struct Pose: Codable, Equatable {
     }
 }
 
-struct Key: Codable, Equatable { var t: Double; var pose: Pose }
+/// How the movement from one keyframe to the next is paced.
+enum Ease: Int, Codable, CaseIterable { case smooth, linear, slowIn, slowOut, overshoot
+    func at(_ x: Double) -> Double {
+        switch self {
+        case .smooth: return x * x * (3 - 2 * x)
+        case .linear: return x
+        case .slowIn: return x * x * x
+        case .slowOut: return 1 - pow(1 - x, 3)
+        case .overshoot: let c = 1.70158; return 1 + (c + 1) * pow(x - 1, 3) + c * pow(x - 1, 2)
+        }
+    }
+}
+struct Key: Codable, Equatable { var t: Double; var pose: Pose; var ease: Ease? }
+
+/// Fields added after 1.0 are read as their starting value when an older project doesn't have them.
+protocol Fallback { static var fallback: Self { get } }
+extension Array: Fallback { static var fallback: [Element] { [] } }
+@propertyWrapper struct Added<T: Codable & Equatable & Fallback>: Codable, Equatable {
+    var wrappedValue: T
+    init(wrappedValue: T) { self.wrappedValue = wrappedValue }
+    init(from d: Decoder) throws { wrappedValue = try T(from: d) }
+    func encode(to e: Encoder) throws { try wrappedValue.encode(to: e) }
+}
+extension KeyedDecodingContainer {
+    func decode<T>(_ type: Added<T>.Type, forKey k: Key) throws -> Added<T> { try decodeIfPresent(type, forKey: k) ?? Added(wrappedValue: T.fallback) }
+}
+
+/// Eight colour ranges, each with its own hue, saturation and lightness; every value is -1...1.
+struct HSL: Codable, Equatable { var h = 0.0, s = 0.0, l = 0.0
+    static let hues: [Double] = [0, 30, 60, 120, 180, 220, 270, 315]
+}
+/// Tone curves: the height at 0, 25, 50, 75 and 100% for brightness, red, green and blue.
+struct Grade: Codable, Equatable {
+    static let flat = [0, 0.25, 0.5, 0.75, 1.0]
+    var curves = Array(repeating: Grade.flat, count: 4)
+    var hsl = Array(repeating: HSL(), count: 8)
+    var lut: String?
+    var lutAmount = 1.0
+    var isFlat: Bool { lut == nil && curves.allSatisfy { $0 == Grade.flat } && hsl.allSatisfy { $0 == HSL() } }
+}
+enum MaskShape: String, Codable, CaseIterable { case none, line, mirror, circle, rect, heart, star }
+struct Mask: Codable, Equatable {
+    var shape = MaskShape.none
+    var x = 0.0, y = 0.0, w = 0.6, h = 0.6      // shares of the picture
+    var rotation = 0.0, feather = 0.05, round = 0.1
+    var inverted = false
+}
+struct Pro: Codable, Equatable, Fallback {
+    static let fallback = Pro()
+    var grade = Grade()
+    var mask = Mask()
+    var fxAmount = 1.0
+}
+/// An effect over the whole picture for a stretch of time.
+struct FxItem: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var fx: Fx
+    var start: Double
+    var duration: Double
+    var amount = 1.0
+    var end: Double { start + duration }
+}
 
 enum Keys {
     /// Eased value at `t`; `rest` is used when there are no keyframes.
@@ -35,7 +96,7 @@ enum Keys {
         for i in 1..<keys.count where t <= keys[i].t {
             let a = keys[i - 1], b = keys[i]
             let f = (t - a.t) / max(0.0001, b.t - a.t)
-            return Pose.mix(a.pose, b.pose, f * f * (3 - 2 * f))
+            return Pose.mix(a.pose, b.pose, (a.ease ?? .smooth).at(f))
         }
         return last.pose
     }
@@ -49,10 +110,10 @@ struct Adjust: Codable, Equatable {   // all -1...1, 0 is untouched
     var brightness = 0.0, contrast = 0.0, saturation = 0.0, warmth = 0.0, highlights = 0.0, shadows = 0.0, sharpen = 0.0, vignette = 0.0
 }
 
-enum Look: String, Codable, CaseIterable { case none, vivid, warm, cool, film, teal, mono, noir, fade, sunset, dreamy, crisp }
-enum Fx: String, Codable, CaseIterable { case none, pulse, shake, rgb, glitch, vhs, flash, strobe, mirror, drift, blurIn }
+enum Look: String, Codable, CaseIterable { case none, vivid, warm, cool, film, teal, mono, noir, fade, sunset, dreamy, crisp, portrait, golden, moody, emerald, ocean, rose, vintage, chrome, midnight, pastel, bleach, cinnamon, silver, neon }
+enum Fx: String, Codable, CaseIterable { case none, pulse, shake, rgb, glitch, vhs, flash, strobe, mirror, drift, blurIn, soul, zoomBlur, kaleido, pixel, halftone, edges, grain, leak, bars, spectrum, bulge, motion, dim }
 enum Blend: String, Codable, CaseIterable { case normal, screen, multiply, overlay, softLight, add, darken, lighten, difference }
-enum TransitionKind: String, Codable, CaseIterable { case none, dissolve, slide, slideUp, push, zoom, spin, wipe, circle, blur, flash, glitch }
+enum TransitionKind: String, Codable, CaseIterable { case none, dissolve, slide, slideUp, push, zoom, spin, wipe, circle, blur, flash, glitch, whip, pushUp, warp, pixel, split, blinds, ink, fadeBlack }
 struct Transition: Codable, Equatable { var kind = TransitionKind.none; var duration = 0.5 }
 
 struct Chroma: Codable, Equatable { var hue = 120.0; var tolerance = 0.35; var softness = 0.12 }
@@ -79,6 +140,7 @@ struct Clip: Codable, Equatable, Identifiable {
     var chroma: Chroma?
     var blend = Blend.normal
     var transition = Transition()
+    @Added var pro = Pro()
 
     static let curvePieces = 24
     func multiplier(_ f: Double) -> Double {
@@ -127,7 +189,8 @@ struct Clip: Codable, Equatable, Identifiable {
     }
 }
 
-enum TextAnim: String, Codable, CaseIterable { case none, fade, pop, rise, typewriter, bounce }
+enum TextAnim: String, Codable, CaseIterable { case none, fade, pop, rise, typewriter, bounce, slide, zoomOut, spin, wave, flicker }
+struct TextExtra: Codable, Equatable, Fallback { static let fallback = TextExtra(); var second = ""; var glow = 0.0; var tracking = 0.0; var leading = 0.0; var out: TextAnim? }
 enum WordStyle: String, Codable, CaseIterable { case none, colour, box, grow, oneByOne }
 
 struct TextStyle: Codable, Equatable {
@@ -142,6 +205,7 @@ struct TextStyle: Codable, Equatable {
     var spoken = "FFC53D"         // colour of the word being said
     var words = WordStyle.none
     var anim = TextAnim.none
+    @Added var extra = TextExtra()
 }
 
 struct Word: Codable, Equatable { var text: String; var t: Double; var d: Double }   // times from the start of the text
@@ -197,6 +261,7 @@ struct Project: Codable, Equatable, Identifiable {
     var overlays: [Clip] = []
     var texts: [TextItem] = []
     var audios: [AudioItem] = []
+    @Added var effects: [FxItem] = []
 
     struct Placed { var clip: Clip; var start: Double; var into: Transition?; var out: Transition?; var end: Double { start + clip.duration } }
 

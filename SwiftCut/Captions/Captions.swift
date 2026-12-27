@@ -91,17 +91,28 @@ enum Captions {
         t.words = align(t.text, to: [.init(start: 0, end: t.duration)])
     }
 
-    static let styles: [(name: String, style: TextStyle)] = {
-        func s(_ f: (inout TextStyle) -> Void) -> TextStyle { var t = TextStyle(); t.size = 78; f(&t); return t }
+    struct Preset: Identifiable { let id: String, group: Int, style: TextStyle }     // group 0: follows the voice, 1: titles
+    static let styles: [Preset] = {
+        func s(_ id: String, _ g: Int, _ f: (inout TextStyle) -> Void) -> Preset { var t = TextStyle(); t.size = 76; f(&t); return Preset(id: id, group: g, style: t) }
         return [
-            ("කහ වචනය", s { $0.words = .colour; $0.strokeWidth = 0.5; $0.font = "SCRound" }),
-            ("කොටුව", s { $0.words = .box; $0.spoken = "E0527A"; $0.font = "SCSans"; $0.strokeWidth = 0.2 }),
-            ("ලොකු වෙන", s { $0.words = .grow; $0.spoken = "6FE08A"; $0.font = "SCHeavy"; $0.size = 92; $0.strokeWidth = 0.6 }),
-            ("එක වචනය", s { $0.words = .oneByOne; $0.font = "SCHeavy"; $0.size = 130; $0.strokeWidth = 0.6 }),
-            ("සරල", s { $0.anim = .fade; $0.font = "SCSans"; $0.size = 64 }),
-            ("පුවත්", s { $0.background = "14213D"; $0.shadow = false; $0.font = "SCSerif"; $0.size = 60 }),
-            ("සුදු තීරුව", s { $0.background = "FFFFFF"; $0.color = "1D1F24"; $0.shadow = false; $0.words = .colour; $0.spoken = "D6336C"; $0.font = "SCRound"; $0.size = 68 }),
-            ("පෝස්ටර්", s { $0.font = "SCPoster"; $0.size = 104; $0.color = "FFC53D"; $0.strokeWidth = 0.7; $0.anim = .pop })
+            s("Focus", 0) { $0.words = .colour; $0.font = "SCRound"; $0.strokeWidth = 0.32; $0.spoken = "FFD84D" },
+            s("Marker", 0) { $0.words = .box; $0.spoken = "3D7BFF"; $0.shadow = false; $0.strokeWidth = 0.12 },
+            s("Punch", 0) { $0.words = .grow; $0.spoken = "46E58B"; $0.font = "SCHeavy"; $0.size = 94; $0.strokeWidth = 0.5 },
+            s("Solo", 0) { $0.words = .oneByOne; $0.font = "SCHeavy"; $0.size = 136; $0.strokeWidth = 0.45 },
+            s("Heat", 0) { $0.words = .box; $0.spoken = "FF4B3E"; $0.font = "SCHeavy"; $0.size = 88; $0.shadow = false },
+            s("Paper", 0) { $0.background = "FFFFFF"; $0.color = "15161A"; $0.shadow = false; $0.words = .colour; $0.spoken = "2F6BFF"; $0.font = "SCRound"; $0.size = 64 },
+            s("Glass", 0) { $0.background = "15161A"; $0.shadow = false; $0.words = .colour; $0.spoken = "8FE3FF"; $0.font = "SCSans"; $0.size = 58 },
+            s("Whisper", 0) { $0.words = .colour; $0.color = "BFC3CC"; $0.spoken = "FFFFFF"; $0.font = "SCClassic"; $0.size = 78 },
+            s("Clean", 1) { $0.anim = .fade; $0.font = "SCSans"; $0.size = 64 },
+            s("Cinema", 1) { $0.anim = .fade; $0.font = "SCSerif"; $0.size = 62; $0.extra.tracking = 0.35 },
+            s("Gold", 1) { $0.anim = .rise; $0.font = "SCClassic"; $0.size = 110; $0.color = "FFF1B8"; $0.extra.second = "C8862B" },
+            s("Chrome", 1) { $0.anim = .zoomOut; $0.font = "SCHeavy"; $0.size = 116; $0.color = "FFFFFF"; $0.extra.second = "7F8CA3"; $0.strokeWidth = 0.15 },
+            s("Neon", 1) { $0.anim = .flicker; $0.font = "SCRound"; $0.size = 96; $0.color = "FFFFFF"; $0.extra.second = "FF2E88"; $0.extra.glow = 1; $0.shadow = false },
+            s("Aqua", 1) { $0.anim = .wave; $0.font = "SCRound"; $0.size = 98; $0.color = "E9FFFB"; $0.extra.second = "18B7C9"; $0.extra.glow = 0.7; $0.shadow = false },
+            s("Dusk", 1) { $0.anim = .pop; $0.font = "SCHeavy"; $0.size = 112; $0.color = "FFB36B"; $0.extra.second = "C2347A"; $0.strokeWidth = 0.2 },
+            s("Outline", 1) { $0.anim = .slide; $0.font = "SCHeavy"; $0.size = 116; $0.color = "15161A"; $0.stroke = "FFFFFF"; $0.strokeWidth = 0.35; $0.shadow = false },
+            s("Stencil", 1) { $0.anim = .typewriter; $0.font = "SCPoster"; $0.size = 104 },
+            s("News", 1) { $0.anim = .slide; $0.background = "C62828"; $0.shadow = false; $0.font = "SCSerif"; $0.size = 60 }
         ]
     }()
 }

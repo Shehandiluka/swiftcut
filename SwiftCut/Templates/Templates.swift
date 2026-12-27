@@ -190,12 +190,12 @@ enum TemplateStore {
 enum BuiltIn {
     private struct R { var beats: [Double]; var tr: [TransitionKind]; var fx: [Fx]; var look: Look; var curve: [Double] = [] }
     private static let rhythm: [String: R] = [
-        "party": R(beats: [4, 2, 2, 4, 2, 2, 1, 1, 1, 1, 4], tr: [.none, .flash, .none, .zoom, .none, .none], fx: [.none, .pulse, .shake, .none], look: .vivid),
+        "party": R(beats: [4, 2, 2, 4, 2, 2, 1, 1, 1, 1, 4], tr: [.none, .flash, .none, .warp, .none, .whip], fx: [.none, .pulse, .shake, .none], look: .vivid),
         "love": R(beats: [4, 4, 4, 4, 4, 4], tr: [.dissolve, .blur], fx: [.drift], look: .dreamy),
-        "memory": R(beats: [4, 3, 3, 4, 3, 3], tr: [.dissolve, .slide], fx: [.drift, .none], look: .film),
-        "shop": R(beats: [4, 4, 4, 4, 4], tr: [.push, .circle, .slideUp], fx: [.none, .drift], look: .crisp),
-        "travel": R(beats: [4, 2, 2, 4, 2, 2, 4], tr: [.zoom, .spin, .wipe], fx: [.none], look: .teal, curve: [1, 1, 3.5, 3.5, 0.6, 0.6, 1]),
-        "retro": R(beats: [2, 2, 4, 2, 2, 4], tr: [.glitch, .none], fx: [.vhs, .rgb], look: .fade),
+        "memory": R(beats: [4, 3, 3, 4, 3, 3], tr: [.dissolve, .ink], fx: [.drift, .none], look: .film),
+        "shop": R(beats: [4, 4, 4, 4, 4], tr: [.push, .split, .pushUp], fx: [.none, .drift], look: .crisp),
+        "travel": R(beats: [4, 2, 2, 4, 2, 2, 4], tr: [.warp, .whip, .spin], fx: [.none], look: .teal, curve: [1, 1, 3.5, 3.5, 0.6, 0.6, 1]),
+        "retro": R(beats: [2, 2, 4, 2, 2, 4], tr: [.glitch, .none], fx: [.vhs, .grain], look: .vintage),
         "quick": R(beats: [2, 1, 1, 2, 1, 1, 2, 1, 1, 4], tr: [.none, .none, .flash], fx: [.pulse, .none, .shake], look: .vivid)
     ]
     private static func t(_ name: String, _ kind: String, _ music: String, _ tint: String, _ lines: [String], font: String = "SCRound", colour: String = "FFFFFF", aspect: Aspect = .tall) -> Template {
@@ -207,20 +207,22 @@ enum BuiltIn {
         let len = out.length, part = len / Double(max(1, lines.count))
         out.texts = lines.enumerated().map { i, s in
             var x = TextItem(text: s, start: Double(i) * part + 0.15, duration: part - 0.3)
-            x.style.font = font; x.style.color = colour; x.style.size = i == 0 ? 120 : 88; x.style.strokeWidth = 0.25
-            x.style.anim = [TextAnim.pop, .rise, .fade][i % 3]; x.pose.y = i == 0 ? 0 : 0.27
+            x.style.font = font; x.style.color = colour; x.style.size = i == 0 ? 118 : 72; x.style.strokeWidth = 0
+            x.style.anim = i == 0 ? (kind == "party" || kind == "quick" ? .zoomOut : .rise) : .fade; x.style.extra.out = .fade; x.pose.y = i == 0 ? 0 : 0.3
+            if i == 0, colour != "FFFFFF" { x.style.color = "FFF1B8"; x.style.extra.second = "D9962E" }
             return x
         }
         return out
     }
+    static let groups: [(String, [String])] = [("Festive", ["සුබ අලුත් අවුරුද්දක්", "වෙසක් එළි", "නත්තල් සිරි", "උපන්දින සුබපැතුම්"]), ("Love", ["වෙඩින් කතාව", "ආදර මතක", "පවුලේ මතක", "පරණ කාලේ"]), ("Travel", ["ට්‍රිප් එක", "කඳුකරේ දවසක්", "මුහුදු වෙරළ", "ගොවිපල"]), ("Business", ["කඩේ දැන්වීම", "විශේෂ වට්ටම්", "කෑම රෙසිපි", "අලුත් ගෙදර", "වාහන විකිණීමට"]), ("Energy", ["යාළුවෝ", "ජිම් දවස", "නැටුම්"])]
     static let all: [Template] = [
-        t("සුබ අලුත් අවුරුද්දක්", "party", "baila", "E0527A", ["සුබ අලුත්\nඅවුරුද්දක් වේවා!", "අවුරුදු සිරි", "හැමෝටම සුබ පැතුම්"], font: "SCHeavy", colour: "FFC53D"),
+        t("සුබ අලුත් අවුරුද්දක්", "party", "baila", "E0527A", ["සුබ අලුත්\nඅවුරුද්දක් වේවා!", "අවුරුදු සිරි", "හැමෝටම සුබ පැතුම්"], font: "SCHeavy", colour: "FFE9B8"),
         t("වෙසක් එළි", "memory", "calm", "C98A2B", ["සුබ වෙසක්\nමංගල්‍යයක්", "පහන් එළියෙන්", "සියල්ලෝ සුවපත් වෙත්වා"], font: "SCClassic", colour: "FFE9B8"),
         t("උපන්දින සුබපැතුම්", "party", "beat", "8A6FD1", ["සුබ උපන්දිනයක්!", "අදයි ඒ දවස", "ආදරෙයි ගොඩක්"], font: "SCHeavy"),
         t("වෙඩින් කතාව", "love", "calm", "B5656B", ["අපේ දවස", "හැමදාටම", "ආදරෙයි"], font: "SCSerif"),
         t("ආදර මතක", "love", "lofi", "D6336C", ["ඔයයි මමයි", "මතක ගොඩක්", "තව ගොඩක් දුර යමු"], font: "SCClassic"),
-        t("කඩේ දැන්වීම", "shop", "beat", "2E9E8F", ["අලුත් තොග\nඇවිත්!", "හොඳම මිලට", "දැන්ම message එකක් දාන්න"], font: "SCPoster", colour: "FFC53D"),
-        t("විශේෂ වට්ටම්", "quick", "beat", "E4572E", ["වට්ටම්!", "අද විතරයි", "ඉක්මන් කරන්න"], font: "SCHeavy", colour: "FFC53D"),
+        t("කඩේ දැන්වීම", "shop", "beat", "2E9E8F", ["අලුත් තොග\nඇවිත්!", "හොඳම මිලට", "දැන්ම message එකක් දාන්න"], font: "SCPoster", colour: "FFE9B8"),
+        t("විශේෂ වට්ටම්", "quick", "beat", "E4572E", ["වට්ටම්!", "අද විතරයි", "ඉක්මන් කරන්න"], font: "SCHeavy", colour: "FFE9B8"),
         t("කෑම රෙසිපි", "shop", "lofi", "D98324", ["අද කෑම", "ලේසියෙන් හදමු", "රස බලන්න"], font: "SCRound"),
         t("ට්‍රිප් එක", "travel", "beat", "3E7CB1", ["යමුද\nට්‍රිප් එකක්?", "පාර දිගට", "ආයෙ එනවාමයි"], font: "SCPoster"),
         t("කඳුකරේ දවසක්", "travel", "lofi", "4FA36B", ["කඳුකරේ", "මීදුම අතරින්", "හිතට සැනසීමක්"], font: "SCRound"),
@@ -230,7 +232,7 @@ enum BuiltIn {
         t("පරණ කාලේ", "retro", "lofi", "6D597A", ["එදා වගේ", "පරණ මතක", "අමතක වෙන්නේ නෑ"], font: "SCSerif"),
         t("ජිම් දවස", "quick", "beat", "C1121F", ["පටන් ගමු", "තව එකක්!", "අත්හරින්න එපා"], font: "SCPoster"),
         t("අලුත් ගෙදර", "shop", "calm", "588157", ["අලුත් ගෙදර", "ඇතුළට එන්න", "අපේ හීනෙ"], font: "SCSerif"),
-        t("වාහන විකිණීමට", "travel", "beat", "495867", ["විකිණීමට", "හොඳම තත්ත්වයේ", "කතා කරන්න"], font: "SCPoster", colour: "FFC53D"),
+        t("වාහන විකිණීමට", "travel", "beat", "495867", ["විකිණීමට", "හොඳම තත්ත්වයේ", "කතා කරන්න"], font: "SCPoster", colour: "FFE9B8"),
         t("ගොවිපල", "memory", "lofi", "606C38", ["ගොවිපලේ දවස", "පොළොවෙන් කෑමට", "ස්තූතියි බැලුවට"], font: "SCRound"),
         t("නැටුම්", "quick", "baila", "9B5DE5", ["නටමු!", "බීට් එකට", "ආයෙ එකක්"], font: "SCHeavy"),
         t("නත්තල් සිරි", "love", "calm", "9B2226", ["සුබ නත්තලක්", "සාමයයි සතුටයි", "හැමෝටම"], font: "SCSerif", colour: "FFE9B8")

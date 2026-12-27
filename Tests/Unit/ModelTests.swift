@@ -70,5 +70,29 @@ final class ModelTests: XCTestCase {
         let short = Template.fit(Media(file: "a", kind: .video, duration: 1, width: 1, height: 1, hasAudio: false), .init(length: 2), round: 0)
         XCTAssertEqual(short.duration, 2, accuracy: 1e-6)
     }
+    func testProjectsFromVersion1Open() throws {
+        var p = Project(name: "old"); var c = clip(4); c.look = .film; p.clips = [c]; p.texts = [TextItem(text: "හෙලෝ", start: 0, duration: 1)]
+        var j = try JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]
+        j["effects"] = nil
+        var cs = j["clips"] as! [[String: Any]]; cs[0]["pro"] = nil; j["clips"] = cs
+        var ts = j["texts"] as! [[String: Any]]; var st = ts[0]["style"] as! [String: Any]; st["extra"] = nil; ts[0]["style"] = st; j["texts"] = ts
+        let q = try JSONDecoder().decode(Project.self, from: JSONSerialization.data(withJSONObject: j))
+        XCTAssertEqual(q, p)
+    }
+    func testGrading() {
+        var g = Grade()
+        for x in stride(from: 0.0, through: 1, by: 0.1) { XCTAssertEqual(ImageWork.tone(Grade.flat, x), x, accuracy: 1e-9) }
+        let same = ImageWork.colour((0.8, 0.3, 0.2), g, lut: nil); XCTAssertEqual(same.0, 0.8, accuracy: 1e-9)
+        g.hsl[0].s = -1; let grey = ImageWork.colour((0.8, 0.1, 0.1), g, lut: nil); XCTAssertEqual(grey.0, grey.1, accuracy: 0.05)
+        let blue = ImageWork.colour((0.1, 0.2, 0.8), g, lut: nil); XCTAssertEqual(blue.2, 0.8, accuracy: 0.01)
+        g = Grade(); g.curves[0] = [0, 0.4, 0.7, 0.9, 1]; XCTAssertGreaterThan(ImageWork.colour((0.5, 0.5, 0.5), g, lut: nil).0, 0.65)
+        let lut = Lut("TITLE \"x\"\nLUT_3D_SIZE 2\n1 1 1\n0 1 1\n1 0 1\n0 0 1\n1 1 0\n0 1 0\n1 0 0\n0 0 0\n")!
+        XCTAssertEqual(lut.at(0.25, 0.5, 1).0, 0.75, accuracy: 1e-6); XCTAssertEqual(lut.at(0.25, 0.5, 1).2, 0, accuracy: 1e-6)
+        XCTAssertNil(Lut("LUT_3D_SIZE 2\n1 1 1\n")); XCTAssertNil(Lut("LUT_3D_SIZE 9999\n"))
+    }
+    func testSmartCut() {
+        let k = Editor.spoken([.init(start: 1, end: 2), .init(start: 2.4, end: 3), .init(start: 6, end: 7.9)], length: 8)
+        XCTAssertEqual(k.count, 2); XCTAssertEqual(k[0].start, 0.88, accuracy: 1e-6); XCTAssertEqual(k[0].end, 3.18, accuracy: 1e-6); XCTAssertEqual(k[1].end, 8)
+    }
     func testFontsAreThere() { for f in TextDrawing.fonts { XCTAssertNotNil(UIFont(name: f.id, size: 20), f.id) } }
 }

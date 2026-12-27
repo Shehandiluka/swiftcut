@@ -15,11 +15,11 @@ struct Built {
         func layer(_ c: Clip, _ start: Double, _ into: Transition?, _ out: Transition?) -> Scene.Layer {
             let t = tracks[c.id]
             return Scene.Layer(clip: c, start: start, length: c.duration, track: t?.0, orient: t?.1 ?? .identity,
-                               photo: c.media.kind == .photo ? Store.url(p.id, c.media.file) : nil, into: into, out: out)
+                               photo: c.media.kind == .photo ? Store.url(p.id, c.media.file) : nil, lut: c.pro.grade.lut.map { Store.url(p.id, $0) }, into: into, out: out)
         }
         let main = p.layout.map { layer($0.clip, $0.start, $0.into, $0.out) }
         let over = p.overlays.map { layer($0, $0.start, nil, nil) }
-        let scene = Scene(main: main, overlays: over, texts: p.texts, background: p.background, best: best)
+        let scene = Scene(main: main, overlays: over, texts: p.texts, effects: p.effects, background: p.background, best: best)
 
         var cuts = Set<CMTimeValue>([0, Builder.time(duration).value])
         for l in main + over { cuts.insert(Builder.time(l.start).value); cuts.insert(Builder.time(l.end).value) }

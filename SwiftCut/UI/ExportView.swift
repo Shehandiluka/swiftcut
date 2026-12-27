@@ -14,22 +14,22 @@ struct ExportView: View {
     @State private var problem: String?
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HStack { Text(out == nil ? "Export" : L("වීඩියෝ එක ලෑස්තියි", "Your video is ready")).font(.title2.bold()); Spacer(); Button { job?.cancel(); dismiss() } label: { Image(systemName: "xmark").frame(width: 40, height: 40) }.foregroundStyle(Theme.quiet).accessibilityLabel(L("වහන්න", "Close")) }
+            HStack { Text(out == nil ? "Export" : L("වීඩියෝ එක ලෑස්තියි", "Your video is ready")).font(.system(size: 20, weight: .semibold)); Spacer(); Button { job?.cancel(); dismiss() } label: { Image(systemName: "xmark").frame(width: 40, height: 40) }.foregroundStyle(Theme.quiet).accessibilityLabel(L("වහන්න", "Close")) }
             if let out {
-                VideoPlayer(player: AVPlayer(url: out)).clipShape(RoundedRectangle(cornerRadius: 10)).frame(maxHeight: .infinity)
+                VideoPlayer(player: AVPlayer(url: out)).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).frame(maxHeight: .infinity)
                 Button(saved ? L("Photos වලට save වුණා", "Saved to Photos") : L("Photos වලට save කරන්න", "Save to Photos")) { save(out) }.buttonStyle(BigButton()).disabled(saved).accessibilityIdentifier("save")
-                ShareLink(item: out) { Text(L("Share කරන්න", "Share")).font(.headline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, minHeight: 52).background(Theme.raised, in: RoundedRectangle(cornerRadius: 10)) }
+                ShareLink(item: out) { Text("Share").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity, minHeight: 52).background(Theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous)) }
             } else if job != nil {
                 Spacer()
-                VStack(spacing: 14) { Text("\(Int(value * 100))%").font(.system(size: 54, weight: .heavy).monospacedDigit()); ProgressView(value: value).tint(Theme.head); Text(L("ඉවර වෙනකම් app එක වහන්න එපා", "Keep the app open until it's done")).font(.subheadline).foregroundStyle(Theme.quiet) }
+                VStack(spacing: 14) { Text("\(Int(value * 100))%").font(.system(size: 54, weight: .semibold).monospacedDigit()); ProgressView(value: value).tint(Theme.accent); Text(L("ඉවර වෙනකම් app එක වහන්න එපා", "Keep the app open until it's done")).font(.subheadline).foregroundStyle(Theme.quiet) }
                 Spacer()
                 Button(L("නවත්තන්න", "Cancel")) { job?.cancel() }.buttonStyle(BigButton(fill: Theme.raised, ink: Theme.text))
             } else {
-                choice(L("පැහැදිලි බව", "Quality"), Exporter.Quality.allCases, quality, \.label) { quality = $0 }
-                choice(L("තත්පරේකට frames", "Frames per second"), [24, 30, 60], fps, { "\($0)" }) { fps = $0 }
+                choice("Resolution", Exporter.Quality.allCases, quality, \.label) { quality = $0 }
+                choice("Frame rate", [24, 30, 60], fps, { "\($0)" }) { fps = $0 }
                 Text(L("දිග \(timecode(project.duration)). Watermark එකක් නැහැ.", "Length \(timecode(project.duration)). No watermark.")).font(.subheadline).foregroundStyle(Theme.quiet)
                 Spacer()
-                Button(L("Export කරන්න", "Export")) { run() }.buttonStyle(BigButton()).accessibilityIdentifier("runExport")
+                Button("Export") { run() }.buttonStyle(BigButton()).accessibilityIdentifier("runExport")
             }
         }.padding(20).background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text).interactiveDismissDisabled(job != nil).errorAlert($problem)
             .onDisappear { job?.cancel(); UIApplication.shared.isIdleTimerDisabled = false; if let out { try? FileManager.default.removeItem(at: out) } }
@@ -37,7 +37,7 @@ struct ExportView: View {
     private func choice<T: Hashable>(_ t: String, _ all: [T], _ now: T, _ name: @escaping (T) -> String, _ set: @escaping (T) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(t).font(.subheadline).foregroundStyle(Theme.quiet)
-            HStack(spacing: 8) { ForEach(all, id: \.self) { v in Button { set(v) } label: { Text(name(v)).font(.headline).frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(v == now ? Theme.ink : Theme.text).background(v == now ? Theme.head : Theme.raised, in: RoundedRectangle(cornerRadius: 8)) } } }
+            HStack(spacing: 8) { ForEach(all, id: \.self) { v in Button { set(v) } label: { Text(name(v)).font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(v == now ? Theme.ink : Theme.text).background(v == now ? Color.white : Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)) } } }
         }
     }
     private func run() {

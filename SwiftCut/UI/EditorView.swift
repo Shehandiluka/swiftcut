@@ -3,48 +3,70 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum Panel: String, Identifiable { case speed, volume, look, adjust, fx, cutout, blend, place, transition, canvas, words, style, wordAnim, captions, music, fade; var id: String { rawValue } }
+enum Panel: String, Identifiable { case speed, volume, look, adjust, fx, cutout, blend, place, transition, canvas, words, style, captions, music, sfx, fade, mask, chroma; var id: String { rawValue } }
+/// What a new project should do as soon as its first clips are in.
+enum Intent: String { case captions, cutout, silence, none }
 
 struct EditorView: View {
     @StateObject private var e: Editor
     @StateObject private var mic = Recorder()
     @Environment(\.dismiss) private var dismiss
     @State private var panel: Panel?
+    @State private var group: Group2?
     @State private var picking: Picking?
+    @State private var showPicker = false
     @State private var picked: [PhotosPickerItem] = []
     @State private var importing: Int?
     @State private var exporting = false
-    @State private var savedTemplate = false
-    enum Picking: Identifiable { case clips, overlay; var id: Self { self } }
+    @State private var full = false
+    @State private var intent: Intent
+    private let fresh: Bool
+    enum Picking { case clips, overlay, replace }
+    enum Group2 { case audio, text }
 
-    init(_ p: Project) { _e = StateObject(wrappedValue: Editor(p)) }
+    init(_ p: Project, intent: Intent = .none) { _e = StateObject(wrappedValue: Editor(p)); _intent = State(initialValue: intent); fresh = p.isEmpty }
 
     var body: some View {
         VStack(spacing: 0) {
             top
-            Preview(editPanel: { panel = .words }).frame(maxWidth: .infinity, maxHeight: .infinity)
-            Transport()
-            Divider().overlay(Theme.raised)
-            if e.project.isEmpty { empty } else { TimelineArea().frame(height: 210) }
-            Group {
-                if let p = panel, fits(p) { PanelView(panel: p) { e.settle(); panel = nil } } else { tools }
-            }.background(Theme.surface)
+            Preview(editPanel: { open(.words) }, masking: panel == .mask).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 6)
+            Transport(full: { full = true })
+            if e.project.isEmpty { empty } else {
+                TimelineArea(add: { ask(.clips) }, music: { open(.music) }, text: { addText() }).frame(height: panel == nil ? 232 : 118)
+            }
+            ZStack {
+                if let p = panel, fits(p) { PanelView(panel: p) { close() }.transition(.move(edge: .bottom).combined(with: .opacity)) } else { tools.transition(.opacity) }
+            }.background(Theme.surface.ignoresSafeArea(edges: .bottom))
         }
         .background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text).environmentObject(e)
         .statusBarHidden().persistentSystemOverlays(.hidden)
-        .onChange(of: e.pick) { _, n in e.settle(); if case .joint = n { panel = .transition } else if let p = panel, !fits(p) || p == .transition { panel = nil } }
-        .photosPicker(isPresented: Binding(get: { picking != nil }, set: { if !$0 { DispatchQueue.main.async { if picked.isEmpty { picking = nil } } } }), selection: $picked, maxSelectionCount: picking == .clips ? 60 : 1, selectionBehavior: .ordered, matching: .any(of: [.videos, .images]))
+        .animation(.spring(duration: 0.28, bounce: 0.05), value: panel)
+        .onChange(of: e.pick) { _, n in
+            e.settle(); Haptic.select()
+            if n != .none { group = nil }
+            if case .joint = n { panel = .transition } else if let p = panel, !fits(p) || p == .transition { panel = nil }
+        }
+        .photosPicker(isPresented: $showPicker, selection: $picked, maxSelectionCount: picking == .clips ? 60 : 1, selectionBehavior: .ordered, matching: .any(of: [.videos, .images]))
         .onChange(of: picked) { _, items in if !items.isEmpty { load(items) } }
         .sheet(isPresented: $exporting) { ExportView(project: e.project) }
-        .overlay { if let n = importing { Busy(text: L("ගන්නවා… \(n + 1)/\(picked.count)", "Importing… \(n + 1)/\(picked.count)")) } }
+        .fullScreenCover(isPresented: $full) { FullPreview().environmentObject(e) }
+        .overlay {
+            if let n = importing { Busy(text: L("Import වෙනවා \(n + 1)/\(picked.count)", "Importing \(n + 1) of \(picked.count)"), value: Double(n) / Double(max(1, picked.count))) }
+            else if let b = e.busy { Busy(text: b, value: e.busyValue) }
+        }
+        .overlay(alignment: .top) { if let n = e.note { Text(n).font(.system(size: 13, weight: .medium)).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 11).background(.ultraThinMaterial, in: Capsule()).padding(.top, 54).padding(.horizontal, 20).transition(.move(edge: .top).combined(with: .opacity)).task(id: n) { try? await Task.sleep(nanoseconds: 3_200_000_000); withAnimation { e.note = nil } } } }
         .errorAlert($e.problem)
-        .alert(L("Template එක save වුණා", "Template saved"), isPresented: $savedTemplate) { Button(L("හරි", "OK")) {} } message: { Text(L("Templates tab එකේ \"මගේ\" කොටසේ තියෙනවා.", "You'll find it under Templates, in Mine.")) }
+        .onAppear { if fresh, !ProcessInfo.processInfo.arguments.contains("-nopicker") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if e.project.isEmpty { ask(.clips) } } } }
         .onDisappear { e.close() }
     }
+    private func ask(_ p: Picking) { e.pause(); picking = p; picked = []; showPicker = true }
+    private func open(_ p: Panel) { Haptic.select(); e.settle(); panel = p }
+    private func close() { e.settle(); panel = nil; if case .joint = e.pick { e.pick = .none } }
+    private func addText() { e.addText(L("ඔයාගේ text එක", "Your text"), style: Captions.styles.first { $0.id == "Clean" }!.style); open(.words) }
 
     private func load(_ items: [PhotosPickerItem]) {
         let mode = picking ?? .clips
-        picking = nil; importing = 0
+        importing = 0
         Task {
             defer { importing = nil; picked = [] }
             do {
@@ -52,39 +74,40 @@ struct EditorView: View {
                 switch mode {
                 case .clips: e.add(m)
                 case .overlay: if let f = m.first { e.addOverlay(f) }
+                case .replace: if let f = m.first { e.replace(with: f) }
                 }
+                let i = intent; intent = .none
+                switch i { case .captions: e.pick = .none; panel = .captions; case .cutout: panel = .cutout; case .silence: await e.cutSilence(); case .none: break }
             } catch { e.problem = error.localizedDescription }
         }
     }
 
     private var top: some View {
-        HStack(spacing: 18) {
-            Button { dismiss() } label: { Image(systemName: "chevron.down").frame(width: 40, height: 40) }.accessibilityLabel(L("වහන්න", "Close")).accessibilityIdentifier("close")
-            Button { panel = panel == .canvas ? nil : .canvas } label: { HStack(spacing: 4) { Image(systemName: "aspectratio"); Text(e.project.aspect.rawValue).font(.subheadline.monospacedDigit()) }.frame(height: 40) }
+        HStack(spacing: 4) {
+            Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).frame(width: 44, height: 44) }.accessibilityLabel(L("වහන්න", "Close")).accessibilityIdentifier("close")
             Spacer()
             Menu {
-                Button { saveTemplate() } label: { Label(L("Template එකක් විදිහට save කරන්න", "Save as template"), systemImage: "square.on.square.dashed") }.disabled(e.project.clips.isEmpty)
-            } label: { Image(systemName: "ellipsis").frame(width: 36, height: 40) }.accessibilityLabel(L("තව", "More"))
-            Button { e.pause(); e.settle(); exporting = true } label: { Text(L("Export", "Export")).font(.subheadline.bold()).foregroundStyle(Theme.ink).padding(.horizontal, 16).frame(height: 34).background(Theme.head, in: RoundedRectangle(cornerRadius: 8)) }
-                .disabled(e.project.isEmpty).opacity(e.project.isEmpty ? 0.4 : 1).accessibilityIdentifier("export")
-        }.padding(.horizontal, 12).frame(height: 46)
+                Button { do { try TemplateStore.save(try Template.from(e.project)); e.note = L("Template එක Templates → Mine වල save වුණා", "Saved under Templates, in Mine") } catch { e.problem = error.localizedDescription } } label: { Label("Save as template", systemImage: "square.on.square.dashed") }.disabled(e.project.clips.isEmpty)
+                Button { e.arranging = true } label: { Label("Reorder clips", systemImage: "arrow.left.arrow.right") }.disabled(e.project.clips.count < 2)
+            } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .medium)).frame(width: 40, height: 44) }.accessibilityLabel(L("තව", "More"))
+            Button { e.pause(); e.settle(); exporting = true } label: { Text("Export").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).padding(.horizontal, 15).frame(height: 32).background(Theme.accent, in: RoundedRectangle(cornerRadius: 8, style: .continuous)) }
+                .buttonStyle(Press()).disabled(e.project.isEmpty).opacity(e.project.isEmpty ? 0.35 : 1).accessibilityIdentifier("export")
+        }.padding(.leading, 4).padding(.trailing, 14).frame(height: 44)
     }
-    private func saveTemplate() { do { try TemplateStore.save(try Template.from(e.project)); savedTemplate = true } catch { e.problem = error.localizedDescription } }
-
     private var empty: some View {
-        Button { picking = .clips } label: {
-            VStack(spacing: 10) {
-                Image(systemName: "plus").font(.title2.bold()).foregroundStyle(Theme.ink).frame(width: 54, height: 54).background(Theme.head, in: RoundedRectangle(cornerRadius: 10))
-                Text(L("වීඩියෝ සහ ෆොටෝ එකතු කරන්න", "Add videos and photos")).font(.subheadline)
-            }.frame(maxWidth: .infinity).frame(height: 210)
-        }
+        Button { ask(.clips) } label: {
+            VStack(spacing: 12) {
+                Image(systemName: "plus").font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 52, height: 52).background(.white, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                Text(L("වීඩියෝ සහ ෆොටෝ තෝරන්න", "Choose videos and photos")).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.quiet)
+            }.frame(maxWidth: .infinity).frame(height: 232)
+        }.buttonStyle(Press())
     }
 
     private func fits(_ p: Panel) -> Bool {
         switch p {
-        case .canvas, .captions, .music: return true
+        case .canvas, .captions, .music, .sfx, .fx: return true
         case .transition: if case .joint = e.pick { return true }; return false
-        case .words, .style, .wordAnim: return e.text != nil
+        case .words, .style: return e.text != nil
         case .fade: return e.audio != nil
         case .volume: return e.audio != nil || e.clip?.media.hasAudio == true
         case .place: return e.pose != nil
@@ -92,94 +115,145 @@ struct EditorView: View {
         default: return e.clip != nil
         }
     }
+    /// Tools for a clip also work with nothing chosen: they take the clip under the playhead.
+    private func onClip(_ p: Panel) {
+        if e.clip == nil { let t = e.clock.t; if let c = e.project.layout.last(where: { t >= $0.start - 0.01 }) { e.pick = .clip(c.clip.id) } }
+        DispatchQueue.main.async { if fits(p) { open(p) } }
+    }
 
-    // MARK: tools — they follow what is chosen
+    // MARK: tools
     private var tools: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 2) {
-                switch e.pick {
-                case .clip, .overlay: clipTools
-                case .text:
-                    tool(L("වචන", "Edit"), "pencil") { panel = .words }
-                    tool(L("Style", "Style"), "paintbrush.fill") { panel = .style }
-                    tool(L("Animation", "Animate"), "wand.and.stars") { panel = .wordAnim }
-                    tool(L("තැන", "Position"), "arrow.up.and.down.and.arrow.left.and.right") { panel = .place }
-                    common
-                case .audio:
-                    tool(L("සද්දය", "Volume"), "speaker.wave.2.fill") { panel = .volume }
-                    tool(L("Fade", "Fade"), "chart.line.uptrend.xyaxis") { panel = .fade }
-                    tool(L("Beats හොයන්න", "Find beats"), "metronome.fill") { Task { await e.findBeats() } }
-                    if e.audio?.beats.isEmpty == false { tool(L("Beats වලට කපන්න", "Cut to beats"), "scissors.badge.ellipsis") { e.cutToBeats() } }
-                    common
-                default:
-                    tool(L("Clip", "Clip"), "plus.rectangle.on.rectangle") { picking = .clips }
-                    tool(L("Text", "Text"), "textformat") { e.addText(L("මෙතන ලියන්න", "Your text")); panel = .words }
-                    tool(L("Captions", "Captions"), "captions.bubble.fill") { panel = .captions }
-                    tool(L("සින්දු", "Music"), "music.note") { panel = .music }
-                    tool(mic.on ? L("නවත්තන්න", "Stop") : L("කටහඬ", "Voice"), mic.on ? "stop.circle.fill" : "mic.fill", hot: mic.on) { Task { mic.on ? await mic.stop(e) : await mic.start(e) } }
-                    tool(L("උඩින් දාන්න", "Overlay"), "square.stack.fill") { picking = .overlay }
-                    tool(L("Split", "Split"), "scissors") { e.split() }
-                    tool(L("Canvas", "Canvas"), "aspectratio") { panel = .canvas }
-                }
-            }.padding(.horizontal, 8)
-        }.frame(height: 76)
+        HStack(spacing: 0) {
+            if e.pick != .none || group != nil {
+                Button { group = nil; e.pick = .none } label: { Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold)).frame(width: 34, height: 52).background(Theme.raised, in: RoundedRectangle(cornerRadius: 9, style: .continuous)) }.buttonStyle(Press()).padding(.leading, 10).accessibilityLabel(L("ආපසු", "Back")).accessibilityIdentifier("back")
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    switch e.pick {
+                    case .clip, .overlay: clipTools
+                    case .text:
+                        tool("Edit", "keyboard") { open(.words) }
+                        tool("Style", "textformat.size") { open(.style) }
+                        tool("Position", "arrow.up.and.down.and.arrow.left.and.right") { open(.place) }
+                        common
+                    case .audio:
+                        tool("Volume", "speaker.wave.2") { open(.volume) }
+                        tool("Fade", "chart.line.uptrend.xyaxis") { open(.fade) }
+                        tool("Beats", "metronome") { Task { await e.findBeats(); if let n = e.audio?.beats.count { e.note = L("Beats \(n)ක් හම්බුණා", "Found \(n) beats") } } }
+                        if e.audio?.beats.isEmpty == false { tool("Sync cuts", "waveform.path.ecg") { e.cutToBeats() } }
+                        common
+                    case .effect:
+                        tool("Change", "arrow.triangle.2.circlepath") { open(.fx) }
+                        common
+                    default:
+                        if group == .audio {
+                            tool("Music", "music.note") { open(.music) }
+                            tool("Sound FX", "waveform.badge.plus") { open(.sfx) }
+                            tool(mic.on ? "Stop" : "Voice-over", mic.on ? "stop.circle.fill" : "mic", hot: mic.on) { Task { mic.on ? await mic.stop(e) : await mic.start(e) } }
+                        } else if group == .text {
+                            tool("Add text", "plus.square.dashed") { addText() }
+                            tool("Auto captions", "captions.bubble") { open(.captions) }
+                        } else {
+                            tool("Edit", "scissors") { let t = e.clock.t; if let c = e.project.layout.last(where: { t >= $0.start - 0.01 }) { e.pick = .clip(c.clip.id) } }
+                            tool("Audio", "music.note") { group = .audio }
+                            tool("Text", "textformat") { group = .text }
+                            tool("Captions", "captions.bubble") { open(.captions) }
+                            tool("Overlay", "square.on.square") { ask(.overlay) }
+                            tool("Effects", "sparkles") { open(.fx) }
+                            tool("Filters", "camera.filters") { onClip(.look) }
+                            tool("Adjust", "slider.horizontal.3") { onClip(.adjust) }
+                            tool("Canvas", "aspectratio") { open(.canvas) }
+                            tool("Smart cut", "wand.and.rays") { Task { await e.cutSilence() } }
+                        }
+                    }
+                }.padding(.horizontal, 6)
+            }
+        }.frame(height: 74).disabled(e.project.isEmpty).opacity(e.project.isEmpty ? 0.35 : 1)
     }
     @ViewBuilder private var clipTools: some View {
-        tool(L("Split", "Split"), "scissors") { e.split() }
-        if e.clip?.media.kind == .video { tool(L("වේගය", "Speed"), "speedometer") { panel = .speed } }
-        if e.clip?.media.hasAudio == true { tool(L("සද්දය", "Volume"), "speaker.wave.2.fill") { panel = .volume } }
-        tool(L("Filters", "Filters"), "camera.filters") { panel = .look }
-        tool(L("පාට හදන්න", "Adjust"), "slider.horizontal.3") { panel = .adjust }
-        tool(L("Effects", "Effects"), "sparkles") { panel = .fx }
-        tool(L("Background", "Background"), "person.crop.rectangle") { panel = .cutout }
-        tool(L("තැන", "Position"), "arrow.up.and.down.and.arrow.left.and.right") { panel = .place }
-        tool(L("Blend", "Blend"), "circle.lefthalf.filled") { panel = .blend }
-        tool(L("හරවන්න", "Rotate"), "rotate.right") { e.liveClip { $0.quarterTurns = ($0.quarterTurns + 1) % 4 }; e.settle() }
-        tool(L("Flip", "Flip"), "arrow.left.and.right.righttriangle.left.righttriangle.right") { e.liveClip { $0.flipped.toggle() }; e.settle() }
-        if case .clip = e.pick {
-            tool(L("කලින් එකට", "Move left"), "arrow.left.to.line") { e.moveClip(-1) }
-            tool(L("ඊළඟට", "Move right"), "arrow.right.to.line") { e.moveClip(1) }
-            tool(L("උඩට ගන්න", "To overlay"), "square.stack.fill") { e.changeTrack() }
-        } else { tool(L("පහළට ගන්න", "To main"), "square.3.layers.3d.down.right") { e.changeTrack() } }
-        if e.clip?.media.hasAudio == true { tool(L("සද්දය වෙන් කරන්න", "Detach audio"), "waveform") { Task { await e.detachSound() } } }
-        tool(L("Copy", "Duplicate"), "plus.square.on.square") { e.duplicate() }
-        tool(L("මකන්න", "Delete"), "trash") { e.remove() }
+        let video = e.clip?.media.kind == .video, sound = e.clip?.media.hasAudio == true
+        tool("Split", "square.split.2x1") { e.split() }
+        if video { tool("Speed", "gauge.with.needle") { open(.speed) } }
+        if sound { tool("Volume", "speaker.wave.2") { open(.volume) } }
+        tool("Delete", "trash") { e.remove() }
+        tool("Filters", "camera.filters") { open(.look) }
+        tool("Adjust", "slider.horizontal.3") { open(.adjust) }
+        tool("Cutout", "person.crop.rectangle") { open(.cutout) }
+        tool("Mask", "circle.dashed.inset.filled") { open(.mask) }
+        tool("Chroma", "eyedropper") { open(.chroma) }
+        tool("Position", "arrow.up.and.down.and.arrow.left.and.right") { open(.place) }
+        tool("Blend", "circle.lefthalf.filled") { open(.blend) }
+        if video { tool("Reverse", "backward") { Task { await e.reverse() } }; tool("Freeze", "snowflake") { Task { await e.freeze() } } }
+        tool("Replace", "arrow.triangle.2.circlepath") { ask(.replace) }
+        tool("Rotate", "rotate.right") { e.liveClip { $0.quarterTurns = ($0.quarterTurns + 1) % 4 }; e.settle() }
+        tool("Flip", "arrow.left.and.right.righttriangle.left.righttriangle.right") { e.liveClip { $0.flipped.toggle() }; e.settle() }
+        if sound { tool("Extract audio", "waveform") { Task { await e.detachSound() } } }
+        if case .clip = e.pick { tool("To overlay", "square.stack.3d.up") { e.changeTrack() } } else { tool("To main", "square.stack.3d.down.right") { e.changeTrack() } }
+        tool("Copy", "plus.square.on.square") { e.duplicate() }
     }
     @ViewBuilder private var common: some View {
-        tool(L("Split", "Split"), "scissors") { e.split() }
-        tool(L("Copy", "Duplicate"), "plus.square.on.square") { e.duplicate() }
-        tool(L("මකන්න", "Delete"), "trash") { e.remove() }
+        tool("Split", "square.split.2x1") { e.split() }
+        tool("Copy", "plus.square.on.square") { e.duplicate() }
+        tool("Delete", "trash") { e.remove() }
     }
     private func tool(_ name: String, _ icon: String, hot: Bool = false, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            VStack(spacing: 6) { Image(systemName: icon).font(.system(size: 19)).frame(height: 24); Text(name).font(.system(size: 11)).lineLimit(1) }
-                .foregroundStyle(hot ? Theme.head : Theme.text).padding(.horizontal, 6).frame(minWidth: 64, minHeight: 64).contentShape(Rectangle())
-        }
+        Button { Haptic.select(); act() } label: {
+            VStack(spacing: 7) { Image(systemName: icon).font(.system(size: 19, weight: .regular)).frame(height: 22); Text(name).font(.system(size: 10.5, weight: .medium)).lineLimit(1).fixedSize() }
+                .foregroundStyle(hot ? Color.red : Theme.text.opacity(0.92)).frame(minWidth: 62, minHeight: 62).padding(.horizontal, 2).contentShape(Rectangle())
+        }.buttonStyle(Press())
     }
 }
 
 private struct Transport: View {
     @EnvironmentObject var e: Editor
+    let full: () -> Void
     var body: some View {
-        HStack(spacing: 0) {
-            Time(clock: e.clock, total: e.project.duration).frame(maxWidth: .infinity, alignment: .leading)
-            Button { e.toggle() } label: { Image(systemName: e.playing ? "pause.fill" : "play.fill").font(.title3).frame(width: 60, height: 44) }.accessibilityLabel(e.playing ? L("නවත්තන්න", "Pause") : L("Play", "Play")).accessibilityIdentifier("play")
-            HStack(spacing: 4) {
+        ZStack {
+            HStack(spacing: 0) {
+                TimeText(clock: e.clock, total: e.project.duration)
+                Spacer()
                 if e.pose != nil { KeyButton(clock: e.clock) }
-                Button { e.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 38, height: 44) }.disabled(!e.canUndo).opacity(e.canUndo ? 1 : 0.35).accessibilityLabel(L("ආපස්සට", "Undo")).accessibilityIdentifier("undo")
-                Button { e.redo() } label: { Image(systemName: "arrow.uturn.forward").frame(width: 38, height: 44) }.disabled(!e.canRedo).opacity(e.canRedo ? 1 : 0.35).accessibilityLabel(L("ආයෙත්", "Redo"))
-            }.frame(maxWidth: .infinity, alignment: .trailing)
-        }.padding(.horizontal, 12).frame(height: 44)
+                icon("arrow.uturn.backward", L("Undo", "Undo"), "undo", e.canUndo) { e.undo() }
+                icon("arrow.uturn.forward", L("Redo", "Redo"), "redo", e.canRedo) { e.redo() }
+                icon("arrow.up.left.and.arrow.down.right", L("Full screen", "Full screen"), "full", !e.project.isEmpty, full)
+            }
+            Button { e.toggle() } label: { Image(systemName: e.playing ? "pause.fill" : "play.fill").font(.system(size: 20)).frame(width: 60, height: 42) }.buttonStyle(Press()).accessibilityLabel(e.playing ? "Pause" : "Play").accessibilityIdentifier("play")
+        }.padding(.leading, 14).padding(.trailing, 6).frame(height: 42)
     }
-    private struct Time: View {
-        @ObservedObject var clock: Clock; let total: Double
-        var body: some View { Text("\(timecode(clock.t, frames: true)) / \(timecode(total, frames: true))").font(.caption.monospacedDigit()).foregroundStyle(Theme.quiet) }
+    private func icon(_ n: String, _ l: String, _ id: String, _ on: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { Image(systemName: n).font(.system(size: 15, weight: .medium)).frame(width: 36, height: 42) }.buttonStyle(Press()).disabled(!on).opacity(on ? 1 : 0.3).accessibilityLabel(l).accessibilityIdentifier(id)
     }
     private struct KeyButton: View {
         @EnvironmentObject var e: Editor
         @ObservedObject var clock: Clock
         var body: some View {
-            Button { e.toggleKey() } label: { Image(systemName: e.keyHere ? "diamond.fill" : "diamond").foregroundStyle(e.keyHere ? Theme.head : Theme.text).frame(width: 38, height: 44) }.accessibilityLabel(L("Keyframe", "Keyframe"))
+            Button { Haptic.snap(); e.toggleKey() } label: { Image(systemName: e.keyHere ? "diamond.fill" : "diamond").font(.system(size: 15, weight: .medium)).foregroundStyle(e.keyHere ? Theme.accent : Theme.text).frame(width: 36, height: 42) }.buttonStyle(Press()).accessibilityLabel("Keyframe").accessibilityIdentifier("key")
+        }
+    }
+}
+private struct TimeText: View {
+    @ObservedObject var clock: Clock; let total: Double
+    var body: some View { HStack(spacing: 5) { Text(timecode(clock.t, frames: true)).foregroundStyle(Theme.text); Text(timecode(total, frames: true)).foregroundStyle(Theme.quiet) }.font(.system(size: 12, weight: .medium).monospacedDigit()) }
+}
+private struct FullPreview: View {
+    @EnvironmentObject var e: Editor
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            Screen(player: e.player, fit: true).ignoresSafeArea().onTapGesture { e.toggle() }
+            VStack { HStack { Spacer(); Button { dismiss() } label: { Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44).background(.ultraThinMaterial, in: Circle()) }.accessibilityLabel(L("වහන්න", "Close")) }; Spacer(); Scrub(clock: e.clock) }.padding(18).foregroundStyle(.white)
+        }.statusBarHidden()
+    }
+    private struct Scrub: View {
+        @EnvironmentObject var e: Editor
+        @ObservedObject var clock: Clock
+        var body: some View {
+            HStack(spacing: 14) {
+                Button { e.toggle() } label: { Image(systemName: e.playing ? "pause.fill" : "play.fill").font(.system(size: 20)).frame(width: 32, height: 44) }
+                Slider(value: Binding(get: { min(clock.t, e.project.duration) }, set: { e.pause(); e.seek($0) }), in: 0...max(0.1, e.project.duration)).tint(.white)
+                Text(timecode(clock.t)).font(.system(size: 12, weight: .medium).monospacedDigit())
+            }
         }
     }
 }
@@ -187,14 +261,15 @@ private struct Transport: View {
 // MARK: the picture, with fingers on it
 private struct Screen: UIViewRepresentable {
     let player: AVPlayer
+    var fit = false
     final class V: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self } }
-    func makeUIView(context: Context) -> V { let v = V(); let l = v.layer as! AVPlayerLayer; l.player = player; l.videoGravity = .resize; return v }
+    func makeUIView(context: Context) -> V { let v = V(); let l = v.layer as! AVPlayerLayer; l.player = player; l.videoGravity = fit ? .resizeAspect : .resize; return v }
     func updateUIView(_ v: V, context: Context) {}
 }
 
 private struct Preview: View {
     @EnvironmentObject var e: Editor
-    let editPanel: () -> Void
+    let editPanel: () -> Void, masking: Bool
     @State private var from: Pose?
     @State private var move = CGSize.zero
     @State private var zoom = 1.0
@@ -205,11 +280,11 @@ private struct Preview: View {
             ZStack {
                 Color.black
                 Screen(player: e.player)
-                Outline(clock: e.clock, size: size)
+                if masking { MaskHandles(clock: e.clock, size: size) } else { Outline(clock: e.clock, size: size) }
             }
             .frame(width: size.width, height: size.height).clipped().contentShape(Rectangle())
             .onTapGesture(count: 2) { p in if hit(p, size) != .none { e.pick = hit(p, size); if e.text != nil { editPanel() } } }
-            .onTapGesture { p in e.pause(); e.pick = hit(p, size) }
+            .onTapGesture { p in if masking { return }; e.pause(); e.pick = hit(p, size) }
             .gesture(drag(size).simultaneously(with: MagnifyGesture().onChanged { zoom = $0.magnification; apply(size) }.onEnded { _ in finish() })
                 .simultaneously(with: RotateGesture().onChanged { turn = $0.rotation.degrees; apply(size) }.onEnded { _ in finish() }))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -218,12 +293,14 @@ private struct Preview: View {
     }
     private func drag(_ size: CGSize) -> some Gesture { DragGesture(minimumDistance: 4).onChanged { move = $0.translation; apply(size) }.onEnded { _ in finish() } }
     private func apply(_ size: CGSize) {
+        if masking { return }
         guard let p = from ?? e.pose else { return }
         if from == nil { from = p; e.pause() }
         var q = p
         q.x += move.width / size.width; q.y += move.height / size.height
-        if abs(q.x) < 0.012 { q.x = 0 }
-        if abs(q.y) < 0.008 { q.y = 0 }
+        let wasX = (e.pose?.x ?? 1) == 0, wasY = (e.pose?.y ?? 1) == 0
+        if abs(q.x) < 0.012 { q.x = 0; if !wasX { Haptic.snap() } }
+        if abs(q.y) < 0.008 { q.y = 0; if !wasY { Haptic.snap() } }
         q.scale = min(20, max(0.05, p.scale * zoom)); q.rotation = p.rotation + turn
         if abs(q.rotation.remainder(dividingBy: 90)) < 3 { q.rotation = (q.rotation / 90).rounded() * 90 }
         e.setPose(q)
@@ -265,7 +342,7 @@ private struct Outline: View {
     let size: CGSize
     var body: some View {
         if let b = box, !e.playing {
-            Rectangle().strokeBorder(Theme.head, lineWidth: 1.5).frame(width: b.w * size.width, height: b.h * size.height)
+            Rectangle().strokeBorder(.white, lineWidth: 1.5).shadow(color: .black.opacity(0.4), radius: 1).frame(width: b.w * size.width, height: b.h * size.height)
                 .rotationEffect(.degrees(b.pose.rotation)).offset(x: b.pose.x * size.width, y: b.pose.y * size.height).allowsHitTesting(false)
         }
     }
@@ -275,4 +352,34 @@ private struct Outline: View {
         if let m = e.clip { let s = e.start(of: m.id); if t >= s - 0.01, t <= s + m.duration + 0.01 { return Box.clip(m, t - s, c) } }
         return nil
     }
+}
+
+/// The mask's outline over the picture: drag to move, pinch to resize, turn to rotate.
+private struct MaskHandles: View {
+    @EnvironmentObject var e: Editor
+    @ObservedObject var clock: Clock
+    let size: CGSize
+    @State private var from: Mask?
+    @State private var move = CGSize.zero
+    @State private var zoom = 1.0
+    @State private var turn = 0.0
+    var body: some View {
+        if let c = e.clip, c.pro.mask.shape != .none {
+            let b = Box.clip(c, min(max(0, clock.t - e.start(of: c.id)), c.duration), e.project.aspect.size)
+            let w = b.w * size.width, h = b.h * size.height
+            Path(ImageWork.path(c.pro.mask, in: CGSize(width: w, height: h))).stroke(Color.white, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).shadow(color: .black, radius: 1)
+                .frame(width: w, height: h).contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 2).onChanged { move = $0.translation; apply(w, h) }.onEnded { _ in finish() }
+                    .simultaneously(with: MagnifyGesture().onChanged { zoom = $0.magnification; apply(w, h) }.onEnded { _ in finish() })
+                    .simultaneously(with: RotateGesture().onChanged { turn = $0.rotation.degrees; apply(w, h) }.onEnded { _ in finish() }))
+                .rotationEffect(.degrees(b.pose.rotation)).offset(x: b.pose.x * size.width, y: b.pose.y * size.height)
+        }
+    }
+    private func apply(_ w: Double, _ h: Double) {
+        guard let m = from ?? e.clip?.pro.mask else { return }
+        if from == nil { from = m; e.pause() }
+        let dx = move.width / max(1, w), dy = move.height / max(1, h), z = zoom, r = turn
+        e.liveClip { c in c.pro.mask.x = m.x + dx; c.pro.mask.y = m.y + dy; c.pro.mask.w = min(4, max(0.03, m.w * z)); c.pro.mask.h = min(4, max(0.03, m.h * z)); c.pro.mask.rotation = m.rotation + r }
+    }
+    private func finish() { from = nil; move = .zero; zoom = 1; turn = 0; e.settle() }
 }

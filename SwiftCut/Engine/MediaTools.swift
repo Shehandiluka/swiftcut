@@ -41,6 +41,45 @@ enum MediaFactory {
     }
 }
 
+/// Writes a clip backwards: small pieces are read forwards, starting from the last, and written in reverse.
+enum Reverser {
+    static func run(_ from: URL, _ to: URL, start: Double, length: Double, progress: @escaping @Sendable (Double) -> Void) async throws {
+        let asset = AVURLAsset(url: from, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw Store.ImportError.unreadable }
+        let (size, tf, rate, range) = try await track.load(.naturalSize, .preferredTransform, .nominalFrameRate, .timeRange)
+        let k = min(1, 1920 / max(size.width, size.height)), w = Int(size.width * k / 2) * 2, h = Int(size.height * k / 2) * 2
+        let out = try AVAssetWriter(outputURL: to, fileType: .mov)
+        let i = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 18_000_000]])
+        i.transform = CGAffineTransform(a: tf.a, b: tf.b, c: tf.c, d: tf.d, tx: tf.tx * k, ty: tf.ty * k); i.expectsMediaDataInRealTime = false
+        let a = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: i, sourcePixelBufferAttributes: nil)
+        out.add(i)
+        guard out.startWriting() else { throw out.error ?? CocoaError(.fileWriteUnknown) }
+        out.startSession(atSourceTime: .zero)
+        let fps = Double(rate) > 1 ? Double(rate) : 30, piece = 12 / fps
+        let first = range.start.seconds + start, stop = min(range.end.seconds, first + length), total = stop - first
+        var at = stop
+        do {
+            while at > first + 0.0005 {
+                try Task.checkCancellation()
+                let b = max(first, at - piece), r = try AVAssetReader(asset: asset)
+                r.timeRange = CMTimeRange(start: Builder.time(b), end: Builder.time(at))
+                let o = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange), kCVPixelBufferWidthKey as String: w, kCVPixelBufferHeightKey as String: h])
+                r.add(o); guard r.startReading() else { throw r.error ?? Store.ImportError.unreadable }
+                var frames: [(CVPixelBuffer, Double)] = []
+                while let s = o.copyNextSampleBuffer() { let t = CMSampleBufferGetPresentationTimeStamp(s).seconds; if t >= b - 0.0005, t < at - 0.0005, let p = CMSampleBufferGetImageBuffer(s) { frames.append((p, t)) } }
+                for (n, f) in frames.enumerated().reversed() {
+                    while !i.isReadyForMoreMediaData { if out.status == .failed { throw out.error ?? CocoaError(.fileWriteUnknown) }; try await Task.sleep(nanoseconds: 3_000_000) }
+                    let end = n + 1 < frames.count ? frames[n + 1].1 : at          // a frame lasts until the one after it
+                    a.append(f.0, withPresentationTime: Builder.time(max(0, stop - end)))
+                }
+                at = b; progress(1 - (at - first) / total)
+            }
+        } catch { out.cancelWriting(); throw error }
+        i.markAsFinished(); out.endSession(atSourceTime: Builder.time(total)); await out.finishWriting()
+        guard out.status == .completed else { throw out.error ?? CocoaError(.fileWriteUnknown) }
+    }
+}
+
 /// Small pictures for the timeline.
 final class Thumbs {
     static let shared = Thumbs()

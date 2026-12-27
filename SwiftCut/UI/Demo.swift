@@ -32,12 +32,19 @@ enum Demo {
         return Media(file: n, kind: .video, duration: seconds, width: s.width, height: s.height, hasAudio: false)
     }
     private static func make() throws -> Project {
-        var p = Project(name: "කඳුකරේ දවසක්"); let id = p.id
-        for k in 0..<3 { var c = Clip(media: try media(id, k, seconds: 4), sourceDuration: 3); c.transition = Transition(kind: [.zoom, .circle, .none][k], duration: 0.5); p.clips.append(c) }
-        p.clips[1].look = .film; p.clips[2].curve = [1, 1, 3, 0.5, 1]
-        var o = p.clips[2]; o.id = UUID(); o.start = 3.2; o.sourceDuration = 2; o.curve = []; o.pose = Pose(x: 0.22, y: -0.25, scale: 0.35, rotation: 6); p.overlays = [o]
-        p.texts = Captions.lines(Captions.align("අද අපි ආවේ කඳුකරේ බලන්න හරිම ලස්සනයි මේ පැත්ත", to: [.init(start: 0.3, end: 5.5)]), style: Captions.styles[0].style, perLine: 3)
-        if let u = Music.url("baila") { try FileManager.default.copyItem(at: u, to: Store.url(id, "baila.m4a")); p.audios = [AudioItem(file: "baila.m4a", name: "Baila", total: 31, duration: p.mainEnd, fadeOut: 0.5)] }
+        var p = Project(name: "Upcountry morning"); let id = p.id
+        try FileManager.default.createDirectory(at: Store.folder(id), withIntermediateDirectories: true)
+        for k in 0..<4 {
+            guard let u = Samples.url(k) else { continue }
+            var c = Clip(media: try Store.importImage(u, into: id), sourceDuration: 3); c.fill = true; c.fx = .drift
+            c.transition = Transition(kind: [.warp, .dissolve, .whip, .none][k], duration: 0.5); p.clips.append(c)
+        }
+        p.clips.insert(Clip(media: try media(id, 0, seconds: 3), sourceDuration: 3), at: 2)
+        p.clips[0].look = .teal
+        p.effects = [FxItem(fx: .leak, start: 1, duration: 3)]
+        var o = p.clips[3]; o.id = UUID(); o.start = 3.4; o.sourceDuration = 2.4; o.transition = Transition(); o.pose = Pose(x: 0.22, y: -0.27, scale: 0.36); p.overlays = [o]
+        p.texts = Captions.lines(Captions.align("අද අපි ආවේ කඳුකරේ බලන්න හරිම ලස්සනයි මේ පැත්ත", to: [.init(start: 0.3, end: 6.5)]), style: Captions.styles[0].style, perLine: 3)
+        if let u = Music.url("lofi") { try FileManager.default.copyItem(at: u, to: Store.url(id, "lofi.m4a")); p.audios = [AudioItem(file: "lofi.m4a", name: "Lo-fi", total: 34, duration: p.mainEnd, fadeOut: 0.5)] }
         return p
     }
     #endif
