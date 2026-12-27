@@ -30,8 +30,9 @@ enum Demo {
         let s = CGSize(width: 540, height: 960), n = "scene\(kind).mov"
         try MediaFactory.video(Store.url(id, n), size: s, seconds: seconds, fps: 30) { g, t in
             guard let u = Samples.url(kind + 5), let i = UIImage(contentsOfFile: u.path)?.cgImage else { scene(g, s, t, kind); return }
-            let k = 1.05 + 0.05 * t; g.interpolationQuality = .medium
-            g.draw(i, in: CGRect(x: s.width * (1 - k) / 2, y: s.height * (1 - k) / 2, width: s.width * k, height: s.height * k))
+            let k = CGFloat(1.05 + 0.05 * t), w: CGFloat = s.width * k, h: CGFloat = s.height * k; g.interpolationQuality = .medium
+            let x: CGFloat = (s.width - w) * 0.5, y: CGFloat = (s.height - h) * 0.5
+            g.draw(i, in: CGRect(x: x, y: y, width: w, height: h))
         }
         return Media(file: n, kind: .video, duration: seconds, width: s.width, height: s.height, hasAudio: false)
     }
