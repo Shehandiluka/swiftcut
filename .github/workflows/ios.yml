@@ -7,7 +7,7 @@ permissions: { contents: write }
 concurrency: { group: app, cancel-in-progress: true }
 jobs:
   app:
-    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-15] } }  # ARM Macs are often short; whichever starts first answers first
+    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-15, macos-26] } }  # ARM Macs are often short; whichever starts first answers first
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 70
     steps:
