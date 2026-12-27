@@ -1,0 +1,20 @@
+Xcode 26.3
+Build version 17C529
+/Users/runner/work/swiftcut/swiftcut/SwiftCut/UI/Home.swift:135:42: error: instance method 'background(_:in:fillStyle:)' requires that 'some View' conform to 'ShapeStyle'
+
+SwiftDriver Compilation Requirements (1 task) | 0.016 seconds
+
+ProcessProductPackaging (2 tasks) | 0.006 seconds
+
+SwiftMergeGeneratedHeaders (1 task) | 0.003 seconds
+
+** TEST BUILD FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal arm64 /Users/runner/work/swiftcut/swiftcut/SwiftCut/UI/Home.swift (in target 'SwiftCut' from project 'SwiftCut')
+	SwiftCompile normal arm64 Compiling\ ExportView.swift,\ Home.swift,\ ImageWork.swift,\ MediaTools.swift,\ Model.swift,\ Panels.swift /Users/runner/work/swiftcut/swiftcut/SwiftCut/UI/ExportView.swift /Users/runner/work/swiftcut/swiftcut/SwiftCut/UI/Home.swift /Users/runner/work/swiftcut/swiftcut/SwiftCut/Engine/ImageWork.swift /Users/runner/work/swiftcut/swiftcut/SwiftCut/Engine/MediaTools.swift /Users/runner/work/swiftcut/swiftcut/SwiftCut/Model/Model.swift /Users/runner/work/swiftcut/swiftcut/SwiftCut/UI/Panels.swift (in target 'SwiftCut' from project 'SwiftCut')
+	Building project SwiftCut for testing with scheme SwiftCut
+(3 failures)
+BUILD FAILED
+RUN 3 168cd70b3318a0169c46c3d17d6575024023d24e
