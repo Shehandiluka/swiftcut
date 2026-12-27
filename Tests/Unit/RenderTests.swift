@@ -25,11 +25,11 @@ final class RenderTests: XCTestCase {
         g.draw(c, in: CGRect(x: -x * w, y: -(1 - y) * h, width: w, height: h))
         return b.prefix(3).map(Int.init)
     }
-    func solid(_ name: String, _ hexes: [String], each: Double, size: CGSize = CGSize(width: 320, height: 568)) throws -> Media {
-        try MediaFactory.video(Store.url(id, name), size: size, seconds: each * Double(hexes.count), fps: 30) { g, t in
-            g.setFillColor(UIColor(hex: hexes[min(hexes.count - 1, Int(t / each + 0.001))]).cgColor); g.fill(CGRect(origin: .zero, size: size))
+    func solid(_ name: String, _ hexes: [String], hold: Double, size: CGSize = CGSize(width: 320, height: 568)) throws -> Media {
+        try MediaFactory.video(Store.url(id, name), size: size, seconds: hold * Double(hexes.count), fps: 30) { g, t in
+            g.setFillColor(UIColor(hex: hexes[min(hexes.count - 1, Int(t / hold + 0.001))]).cgColor); g.fill(CGRect(origin: .zero, size: size))
         }
-        return Media(file: name, kind: .video, duration: each * Double(hexes.count), width: size.width, height: size.height, hasAudio: false)
+        return Media(file: name, kind: .video, duration: hold * Double(hexes.count), width: size.width, height: size.height, hasAudio: false)
     }
 
     func testWholeProjectExports() async throws {
@@ -66,7 +66,7 @@ final class RenderTests: XCTestCase {
         }
     }
     func testTransitionsSpeedAndPhotos() async throws {
-        let m = try solid("two.mov", ["FF0000", "0000FF"], each: 1)
+        let m = try solid("two.mov", ["FF0000", "0000FF"], hold: 1)
         let png = FileManager.default.temporaryDirectory.appendingPathComponent("g.png")
         try UIGraphicsImageRenderer(size: CGSize(width: 90, height: 160)).pngData { c in UIColor(hex: "00C000").setFill(); c.fill(CGRect(x: 0, y: 0, width: 90, height: 160)) }.write(to: png)
         var p = Project(name: "speed"); p.id = id
@@ -101,7 +101,7 @@ final class RenderTests: XCTestCase {
         }
     }
     func testLearnsCuts() async throws {
-        let m = try solid("cuts.mov", ["AA3322", "2255CC", "22AA55", "DDDD22"], each: 0.8)
+        let m = try solid("cuts.mov", ["AA3322", "2255CC", "22AA55", "DDDD22"], hold: 0.8)
         let t = try await Template.learn(from: Store.url(id, m.file), keepSound: false, name: "x") { _ in }
         XCTAssertEqual(t.slots.count, 4); for s in t.slots { XCTAssertEqual(s.length, 0.8, accuracy: 0.05) }; XCTAssertEqual(t.aspect, .tall)
         let q = try await BuiltIn.all[0].project(with: [m], id: id)
