@@ -31,7 +31,7 @@ targets:
             UTTypeDescription: SwiftCut template
             UTTypeConformsTo: [public.data]
             UTTypeTagSpecification: { public.filename-extension: [swiftcut] }
-    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.swiftlabslk.swiftcut, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.swiftlabslk.swiftcut, TARGETED_DEVICE_FAMILY: "1", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
   UnitTests:
     type: bundle.unit-test
     platform: iOS
