@@ -1,0 +1,204 @@
+import AVFoundation
+import CoreImage
+import CoreImage.CIFilterBuiltins
+
+/// A frozen picture of the project that the compositor draws from.
+final class Scene {
+    struct Layer {
+        var clip: Clip
+        var start: Double
+        var length: Double
+        var track: CMPersistentTrackID?       // nil for photos
+        var orient: CGAffineTransform         // how the camera held the video
+        var photo: URL?
+        var into: Transition?
+        var out: Transition?
+        var end: Double { start + length }
+        func on(_ t: Double) -> Bool { t >= start - 0.0005 && t < end - 0.0005 }
+    }
+    let main: [Layer], overlays: [Layer], texts: [TextItem], background: String, best: Bool
+    init(main: [Layer], overlays: [Layer], texts: [TextItem], background: String, best: Bool) {
+        self.main = main; self.overlays = overlays; self.texts = texts; self.background = background; self.best = best
+    }
+
+    private static let photos: NSCache<NSURL, CIImage> = { let c = NSCache<NSURL, CIImage>(); c.countLimit = 12; return c }()
+    static func photo(_ url: URL) -> CIImage? {
+        if let c = photos.object(forKey: url as NSURL) { return c }
+        guard let i = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else { return nil }
+        photos.setObject(i, forKey: url as NSURL); return i
+    }
+
+    func render(at t: Double, size: CGSize, frame: (CMPersistentTrackID) -> CVPixelBuffer?) -> CIImage {
+        let canvas = CGRect(origin: .zero, size: size)
+        let black = CIImage(color: background == "blur" ? .black : .hex(background)).cropped(to: canvas)
+        var out = black
+        let live = main.filter { $0.on(t) }
+        // The end of the video can fall a hair after the last clip: keep showing it rather than a black frame.
+        let shown = live.isEmpty && !main.isEmpty && t >= main.last!.end - 0.05 && t < main.last!.end + 0.05 ? [main.last!] : live
+        for layer in shown {
+            guard let raw = picture(layer, t: t, frame: frame) else { continue }
+            let local = min(max(0, t - layer.start), layer.length)
+            var img = place(raw, layer.clip, local, size, blurBack: background == "blur", over: black)
+            var clear = false
+            if let tr = layer.into, local < tr.duration { img = Scene.transition(img, tr.kind, local / tr.duration, entering: true, canvas); clear = true }
+            if let tr = layer.out, local > layer.length - tr.duration {
+                img = Scene.transition(img, tr.kind, (local - (layer.length - tr.duration)) / tr.duration, entering: false, canvas)
+            }
+            out = layer.clip.blend == .normal || clear ? img.composited(over: out) : ImageWork.blend(img, over: out, layer.clip.blend)
+            out = out.cropped(to: canvas)
+        }
+        for layer in overlays where layer.on(t) {
+            guard let raw = picture(layer, t: t, frame: frame) else { continue }
+            let img = Scene.put(raw, layer.clip.pose(at: t - layer.start), size, fill: false)
+            out = ImageWork.blend(img.cropped(to: canvas), over: out, layer.clip.blend).cropped(to: canvas)
+        }
+        for item in texts where t >= item.start - 0.0005 && t < item.end - 0.0005 {
+            let local = t - item.start
+            guard let img = TextDrawing.image(item, at: local, canvas: size) else { continue }
+            let p = TextDrawing.animated(item.pose(at: local), item.style.anim, t: local, length: item.duration)
+            out = Scene.put(img, p, size, fill: false, natural: true).composited(over: out).cropped(to: canvas)
+        }
+        return out
+    }
+
+    /// The clip's own picture: straightened, cut out, coloured. Its size is unchanged.
+    private func picture(_ l: Layer, t: Double, frame: (CMPersistentTrackID) -> CVPixelBuffer?) -> CIImage? {
+        var img: CIImage
+        if let u = l.photo { guard let p = Scene.photo(u) else { return nil }; img = p }
+        else if let id = l.track, let b = frame(id) {
+            img = CIImage(cvPixelBuffer: b)
+            // The camera's transform is written for a y-down picture; Core Image is y-up.
+            let h = img.extent.height
+            let flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: h)
+            img = img.transformed(by: flip.concatenating(l.orient))
+            img = img.transformed(by: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: img.extent.maxY + img.extent.minY))
+        } else { return nil }
+        let c = l.clip
+        img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
+        if c.quarterTurns % 4 != 0 {
+            img = img.transformed(by: CGAffineTransform(rotationAngle: -CGFloat(c.quarterTurns % 4) * .pi / 2))
+            img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
+        }
+        if c.flipped { img = img.transformed(by: CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: img.extent.width, ty: 0)) }
+        if c.cutout { img = ImageWork.cutout(img, photo: l.photo.map { "\($0.lastPathComponent)-\(c.quarterTurns)-\(c.flipped)" }, best: best) }
+        if let k = c.chroma { img = ImageWork.chroma(img, k) }
+        img = ImageWork.adjust(img, c.adjust)
+        img = ImageWork.look(img, c.look, c.lookAmount)
+        return ImageWork.fx(img, c.fx, t: t - l.start, length: l.length)
+    }
+
+    private func place(_ img: CIImage, _ c: Clip, _ local: Double, _ size: CGSize, blurBack: Bool, over black: CIImage) -> CIImage {
+        let canvas = CGRect(origin: .zero, size: size)
+        let front = Scene.put(img, c.pose(at: local), size, fill: c.fill).cropped(to: canvas)
+        if blurBack {
+            // Blurred at a quarter of the size: it looks the same and costs a fraction.
+            let small = CGSize(width: size.width / 4, height: size.height / 4)
+            let b = ImageWork.blur(Scene.put(img, Pose(scale: 1.08), small, fill: true), small.width * 0.045, crop: CGRect(origin: .zero, size: small))
+            let back = ImageWork.controls(b.transformed(by: CGAffineTransform(scaleX: 4, y: 4)).cropped(to: canvas), 0.9, 1, -0.12)
+            return front.composited(over: back.composited(over: black))
+        }
+        // Without a cut-out or a blend mode the clip carries its background with it, so transitions move the whole frame.
+        if c.cutout || c.chroma != nil || c.blend != .normal { return front }
+        return front.composited(over: black)
+    }
+
+    /// Fits a picture to the canvas and moves it to its pose. `natural` keeps the picture's own size (texts).
+    static func put(_ img: CIImage, _ p: Pose, _ size: CGSize, fill: Bool, natural: Bool = false) -> CIImage {
+        let e = img.extent
+        guard e.width > 0, e.height > 0, !e.isInfinite else { return img }
+        let sx = size.width / e.width, sy = size.height / e.height
+        let s = (natural ? 1 : fill ? max(sx, sy) : min(sx, sy)) * CGFloat(max(0.01, p.scale))
+        let t = CGAffineTransform(translationX: -e.midX, y: -e.midY)
+            .concatenating(CGAffineTransform(scaleX: s, y: s))
+            .concatenating(CGAffineTransform(rotationAngle: -CGFloat(p.rotation) * .pi / 180))
+            .concatenating(CGAffineTransform(translationX: size.width * (0.5 + CGFloat(p.x)), y: size.height * (0.5 - CGFloat(p.y))))
+        return ImageWork.fade(img.transformed(by: t, highQualityDownsample: s < 0.7), p.opacity)
+    }
+
+    static func transition(_ img: CIImage, _ kind: TransitionKind, _ raw: Double, entering: Bool, _ c: CGRect) -> CIImage {
+        let p = min(1, max(0, raw)), e = p * p * (3 - 2 * p), w = c.width, h = c.height, mid = CGPoint(x: c.midX, y: c.midY)
+        func move(_ x: CGFloat, _ y: CGFloat) -> CIImage { img.transformed(by: CGAffineTransform(translationX: x, y: y)) }
+        func masked(_ m: CIImage) -> CIImage {
+            let f = CIFilter.blendWithMask(); f.inputImage = img; f.maskImage = m.cropped(to: c); f.backgroundImage = CIImage.empty(); return (f.outputImage ?? img).cropped(to: c)
+        }
+        switch kind {
+        case .none: return img
+        case .dissolve: return entering ? ImageWork.fade(img, e) : img
+        case .slide: return entering ? move((1 - e) * w, 0) : img
+        case .slideUp: return entering ? move(0, -(1 - e) * h) : img
+        case .push: return move(entering ? (1 - e) * w : -e * w, 0)
+        case .zoom:
+            let s = entering ? 0.6 + 0.4 * e : 1 + 0.8 * e
+            return ImageWork.fade(ImageWork.scaled(img, s, about: mid).cropped(to: c), entering ? min(1, p * 1.6) : 1)
+        case .spin:
+            let s = entering ? 0.4 + 0.6 * e : 1 + 0.5 * e
+            return ImageWork.fade(ImageWork.scaled(img, s, turn: entering ? -90 * (1 - e) : 60 * e, about: mid).cropped(to: c), entering ? min(1, p * 1.6) : 1)
+        case .wipe:
+            guard entering else { return img }
+            let soft = w * 0.12, x = -soft + (w + soft * 2) * e
+            let g = CIFilter.linearGradient()
+            g.point0 = CGPoint(x: x - soft, y: 0); g.point1 = CGPoint(x: x + soft * 0.01, y: 0); g.color0 = .white; g.color1 = .black
+            return masked(g.outputImage ?? CIImage(color: .white))
+        case .circle:
+            guard entering else { return img }
+            let r = hypot(w, h) / 2 * e
+            let g = CIFilter.radialGradient()
+            g.center = mid; g.radius0 = Float(max(0, r - 4)); g.radius1 = Float(max(1, r)); g.color0 = .white; g.color1 = .black
+            return masked(g.outputImage ?? CIImage(color: .white))
+        case .blur:
+            let b = ImageWork.blur(img, (entering ? 1 - e : e) * w * 0.045, crop: c)
+            return entering ? ImageWork.fade(b, e) : b
+        case .flash:
+            let light = Float(entering ? max(0, 1 - (p - 0.5) * 2) : min(1, p * 2))
+            if entering && p < 0.5 { return CIImage.empty() }
+            return ImageWork.controls(img, 1, 1, light).cropped(to: c)
+        case .glitch:
+            if entering && p < 0.5 { return CIImage.empty() }
+            let k = 1 - abs(p - 0.5) * 2, step = (p * 8).rounded(.down)
+            return ImageWork.scaled(ImageWork.split(img, w * 0.05 * k), 1 + 0.12 * k, dx: (ImageWork.noise(step) - 0.5) * w * 0.12 * k, about: mid).cropped(to: c)
+        }
+    }
+}
+
+final class Instruction: NSObject, AVVideoCompositionInstructionProtocol {
+    let timeRange: CMTimeRange
+    let enablePostProcessing = false
+    let containsTweening = true
+    let requiredSourceTrackIDs: [NSValue]?
+    let passthroughTrackID = kCMPersistentTrackID_Invalid
+    let scene: Scene
+    init(range: CMTimeRange, tracks: [CMPersistentTrackID], scene: Scene) {
+        timeRange = range; self.scene = scene
+        requiredSourceTrackIDs = tracks.map { NSNumber(value: $0) }
+    }
+}
+
+final class Compositor: NSObject, AVVideoCompositing {
+    static let context = CIContext(options: [.cacheIntermediates: false, .name: "SwiftCut"])
+    static let space = CGColorSpace(name: CGColorSpace.itur_709)!
+    private let queue = DispatchQueue(label: "swiftcut.render", qos: .userInteractive)
+    private let lock = NSLock()
+    private var cancelled = 0, issued = 0
+
+    let sourcePixelBufferAttributes: [String: any Sendable]? = [kCVPixelBufferPixelFormatTypeKey as String: [Int(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange), Int(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange), Int(kCVPixelFormatType_32BGRA)], kCVPixelBufferMetalCompatibilityKey as String: true]
+    let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] = [kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA), kCVPixelBufferMetalCompatibilityKey as String: true]
+
+    func renderContextChanged(_ newRenderContext: AVVideoCompositionRenderContext) {}
+    func startRequest(_ r: AVAsynchronousVideoCompositionRequest) {
+        lock.lock(); issued += 1; let mine = issued; lock.unlock()
+        queue.async { [self] in
+            autoreleasepool {
+                lock.lock(); let skip = mine <= cancelled; lock.unlock()
+                if skip { r.finishCancelledRequest(); return }
+                guard let i = r.videoCompositionInstruction as? Instruction, let out = r.renderContext.newPixelBuffer() else {
+                    r.finish(with: NSError(domain: "SwiftCut", code: 1)); return
+                }
+                let size = CGSize(width: CVPixelBufferGetWidth(out), height: CVPixelBufferGetHeight(out))
+                let img = i.scene.render(at: r.compositionTime.seconds, size: size) { r.sourceFrame(byTrackID: $0) }
+                Compositor.context.render(img, to: out, bounds: CGRect(origin: .zero, size: size), colorSpace: Compositor.space)
+                r.finish(withComposedVideoFrame: out)
+            }
+        }
+    }
+    func cancelAllPendingVideoCompositionRequests() { lock.lock(); cancelled = issued; lock.unlock() }
+}

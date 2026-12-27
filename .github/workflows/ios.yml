@@ -1,0 +1,43 @@
+# Builds the app on a GitHub Mac, runs the tests on a simulator and puts pictures and results on the ci-out branch.
+name: App
+on:
+  push: { branches: [main], paths-ignore: ["**.md"] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: app, cancel-in-progress: true }
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir -p out
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | grep -viE 'beta|candidate' | sort -V | tail -1)"
+          xcodebuild -version | tee out/result.txt; brew install xcodegen >/dev/null; xcodegen generate
+          SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[678] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -Eo '[0-9A-F-]{36}'); echo "SIM=$SIM" >> $GITHUB_ENV
+          (xcrun simctl boot "$SIM" || true) &
+          xcodebuild build-for-testing -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -80 | tee -a out/result.txt; tail -15 build.log >> out/result.txt; echo BUILD FAILED >> out/result.txt; exit 1; }
+          echo BUILD OK >> out/result.txt; grep "warning:" build.log | sort -u | grep -v "Metadata extraction" | head -30 >> out/result.txt || true
+      - name: Test
+        env: { TEST_RUNNER_OUT: /tmp/frames }
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build -resultBundlePath t.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|Executed|EXPORT|BEATS|Fatal|crash" | tee -a out/result.txt
+      - name: Keep the results
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path t.xcresult --output-path shots || true
+          python3 - <<'PY'
+          import json, os, re, shutil
+          if os.path.exists("shots/manifest.json"):
+              for t in json.load(open("shots/manifest.json")):
+                  for a in t["attachments"]:
+                      n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
+                      if n.endswith(".png"): shutil.copy("shots/" + a["exportedFileName"], "out/" + n)
+          PY
+          cp /tmp/frames/*.jpg out/ 2>/dev/null || true
+          cd out && for f in *.png; do [ -f "$f" ] && sips -Z 1100 "$f" >/dev/null; done; echo "RUN ${{ github.run_number }} ${{ github.sha }}" >> result.txt
+          git init -q -b ci-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Run ${{ github.run_number }}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out
