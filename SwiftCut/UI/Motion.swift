@@ -71,7 +71,7 @@ struct TextPreview: View {
             let item = TextItem(text: text, start: 0, duration: 2, style: st, words: st.words == .none ? [] : parts.enumerated().map { Word(text: $1, t: Double($0) * each, d: each) })
             let t = Double(i) / 10, base = CIImage(color: CIColor(red: 0.17, green: 0.18, blue: 0.21)).cropped(to: CGRect(origin: .zero, size: s))
             guard let img = TextDrawing.image(item, at: t, canvas: s) else { return base }
-            let p = TextDrawing.animated(Pose(scale: min(1, 190 / max(1, img.extent.width))), st.anim, out: st.extra.out, t: t, length: 2)
+            let p = TextDrawing.animated(Pose(scale: min(1, 190.0 / max(1.0, Double(img.extent.width)))), st.anim, out: st.extra.out, t: t, length: 2)
             return Scene.put(TextDrawing.moving(img, st, t: t), p, s, fill: false, natural: true).composited(over: base)
         }
     }
