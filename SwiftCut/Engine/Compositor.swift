@@ -131,8 +131,8 @@ final class Scene {
             let s = entering ? 0.6 + 0.4 * e : 1 + 0.8 * e
             return ImageWork.fade(ImageWork.scaled(img, s, about: mid).cropped(to: c), entering ? min(1, p * 1.6) : 1)
         case .spin:
-            let s = entering ? 0.4 + 0.6 * e : 1 + 0.5 * e
-            return ImageWork.fade(ImageWork.scaled(img, s, turn: entering ? -90 * (1 - e) : 60 * e, about: mid).cropped(to: c), entering ? min(1, p * 1.6) : 1)
+            let s = entering ? 0.4 + 0.6 * e : 1 + 0.8 * e
+            return ImageWork.fade(ImageWork.scaled(img, s, turn: entering ? -90 * (1 - e) : 25 * e, about: mid).cropped(to: c), entering ? min(1, p * 1.6) : 1)
         case .wipe:
             guard entering else { return img }
             let soft = w * 0.12, x = -soft + (w + soft * 2) * e
@@ -174,7 +174,7 @@ final class Instruction: NSObject, AVVideoCompositionInstructionProtocol {
 }
 
 final class Compositor: NSObject, AVVideoCompositing {
-    static let context = CIContext(options: [.cacheIntermediates: false, .name: "SwiftCut"])
+    static let context = CIContext(options: [.cacheIntermediates: false, .name: "SwiftCut", .workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])  // colour work on screen values, as people judge it
     static let space = CGColorSpace(name: CGColorSpace.itur_709)!
     private let queue = DispatchQueue(label: "swiftcut.render", qos: .userInteractive)
     private let lock = NSLock()

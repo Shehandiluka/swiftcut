@@ -77,7 +77,7 @@ enum ImageWork {
             f.blueCoefficients = CIVector(x: 0.08, y: 1.0, z: -0.2, w: 0)
             o = f.outputImage ?? img
         case .mono: o = controls(img, 0, 1.05)
-        case .noir: o = vignette(controls(img, 0, 1.4, -0.03), 0.7)
+        case .noir: o = vignette(controls(img, 0, 1.3, 0), 0.6)
         case .fade: o = matrix(controls(img, 0.75, 0.95), r: (0.86, 0.86, 0.86), bias: (0.09, 0.09, 0.1))
         case .sunset: o = matrix(controls(warm(img, 0.35), 1.2, 1.04), r: (1.08, 0.95, 0.9), bias: (0.02, 0, 0.03))
         case .dreamy:
@@ -173,7 +173,8 @@ enum ImageWork {
     /// Red and blue pulled apart sideways.
     static func split(_ img: CIImage, _ dx: Double) -> CIImage {
         let e = img.extent
-        func only(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CIImage { matrix(img, r: (r, g, b), bias: (0, 0, 0)) }
+        let wide = img.clampedToExtent()
+        func only(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CIImage { matrix(wide, r: (r, g, b), bias: (0, 0, 0)) }
         func add(_ a: CIImage, _ b: CIImage) -> CIImage {
             let f = CIFilter.maximumCompositing(); f.inputImage = a; f.backgroundImage = b; return f.outputImage ?? a
         }

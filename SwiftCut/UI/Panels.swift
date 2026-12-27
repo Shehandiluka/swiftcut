@@ -157,7 +157,6 @@ private struct SpeedPanel: View {
 private struct LookStrip: View {
     @EnvironmentObject var e: Editor
     let clip: Clip
-    @State private var base: UIImage?
     @State private var shown: [Look: UIImage] = [:]
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -174,11 +173,13 @@ private struct LookStrip: View {
             }
         }.task(id: clip.id) {
             guard let i = await Thumbs.shared.image(Store.url(e.project.id, clip.media.file), kind: clip.media.kind, at: clip.sourceStart), let c = i.cgImage else { return }
-            shown = await Task.detached { () -> [Look: UIImage] in
-                var o: [Look: UIImage] = [:]; let img = CIImage(cgImage: c)
-                for l in Look.allCases { if let g = Compositor.context.createCGImage(ImageWork.look(img, l, 1), from: img.extent) { o[l] = UIImage(cgImage: g) } }
-                return o
-            }.value
+            shown = [:]
+            for l in Look.allCases where !Task.isCancelled {
+                shown[l] = await Task.detached { () -> UIImage? in
+                    let img = CIImage(cgImage: c)
+                    return Compositor.context.createCGImage(ImageWork.look(img, l, 1), from: img.extent).map { UIImage(cgImage: $0) }
+                }.value
+            }
         }
     }
 }

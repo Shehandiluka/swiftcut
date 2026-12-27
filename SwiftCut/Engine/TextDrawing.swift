@@ -62,8 +62,13 @@ enum TextDrawing {
                 UIBezierPath(roundedRect: CGRect(origin: .zero, size: out).insetBy(dx: pad * 0.25, dy: pad * 0.35), cornerRadius: size * 0.22).fill()
             }
             if let r = activeRange, s.words == .box {
-                let gr = manager.glyphRange(forCharacterRange: r, actualCharacterRange: nil)
-                let b = manager.boundingRect(forGlyphRange: gr, in: box).offsetBy(dx: origin.x, dy: origin.y)
+                // Sinhala vowel signs move around their letters, so the layout manager's word box is unreliable: measure the words instead.
+                var line = NSRange()
+                let glyph = manager.glyphIndexForCharacter(at: r.location)
+                let row = manager.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: &line)
+                let first = manager.characterRange(forGlyphRange: line, actualGlyphRange: nil).location
+                let lead = r.location > first ? str.attributedSubstring(from: NSRange(location: first, length: r.location - first)).size().width : 0
+                let b = CGRect(x: row.minX + lead, y: row.minY, width: str.attributedSubstring(from: r).size().width, height: row.height).offsetBy(dx: origin.x, dy: origin.y)
                 UIColor(hex: s.spoken).setFill()
                 UIBezierPath(roundedRect: b.insetBy(dx: -size * 0.12, dy: size * 0.02), cornerRadius: size * 0.16).fill()
             }
