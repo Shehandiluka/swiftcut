@@ -7,8 +7,9 @@ permissions: { contents: write }
 concurrency: { group: app, cancel-in-progress: true }
 jobs:
   app:
-    runs-on: macos-15
-    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-15] } }  # ARM Macs are often short; whichever starts first answers first
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -40,4 +41,4 @@ jobs:
           PY
           cp /tmp/frames/*.jpg out/ 2>/dev/null || true
           cd out && for f in *.png; do [ -f "$f" ] && sips -Z 1100 "$f" >/dev/null; done; echo "RUN ${{ github.run_number }} ${{ github.sha }}" >> result.txt
-          git init -q -b ci-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Run ${{ github.run_number }}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out
+          git init -q -b ci-out-${{ matrix.mac }} && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Run ${{ github.run_number }}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out-${{ matrix.mac }}
