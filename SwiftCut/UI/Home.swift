@@ -132,7 +132,7 @@ struct TemplateCard: View {
             Text(t.texts.first?.text ?? t.name).font(.custom(t.texts.first?.style.font ?? "SCRound", size: 21)).foregroundStyle(Color(hexString: t.texts.first?.style.color ?? "FFFFFF")).multilineTextAlignment(.leading).lineLimit(3).minimumScaleFactor(0.6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             Rhythm(slots: t.slots).frame(height: 22)
             HStack { Text(L("clips \(t.slots.count)", "\(t.slots.count) clips")); Spacer(); Text(timecode(t.length)) }.font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.9)).padding(.top, 8)
-        }.padding(12).frame(height: 160).background(Color(hexString: t.tint).overlay(.black.opacity(0.28)), in: RoundedRectangle(cornerRadius: 10))
+        }.padding(12).frame(height: 160).background { Color(hexString: t.tint).overlay(.black.opacity(0.28)) }.clipShape(RoundedRectangle(cornerRadius: 10))
             .accessibilityElement(children: .ignore).accessibilityLabel(t.name).accessibilityAddTraits(.isButton)
     }
 }
