@@ -330,7 +330,8 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         return best
     }
     private func magnets(_ p: Project, except: UUID) -> [Double] {
-        var m = [0, clock.t] + p.layout.flatMap { [$0.start, $0.end] }
+        var m: [Double] = [0, clock.t]
+        for c in p.layout { m += [c.start, c.end] }
         for x in p.texts where x.id != except && !x.isCaption { m += [x.start, x.end] }
         for x in p.overlays where x.id != except { m += [x.start, x.start + x.duration] }
         for a in p.audios where a.id != except { m += a.beats.filter { $0 >= a.sourceStart && $0 <= a.sourceStart + a.duration }.map { $0 - a.sourceStart + a.start } }
