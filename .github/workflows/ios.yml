@@ -1,7 +1,7 @@
 # Builds the app on a GitHub Mac, runs the tests on a simulator and puts pictures and results on the ci-out branch.
 name: App
 on:
-  push: { branches: [main], paths-ignore: ["**.md"] }
+  push: { branches: [main] }
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: app, cancel-in-progress: true }
@@ -18,7 +18,7 @@ jobs:
           xcodebuild -version | tee out/result.txt; brew install xcodegen >/dev/null; xcodegen generate
           SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[678] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -Eo '[0-9A-F-]{36}'); echo "SIM=$SIM" >> $GITHUB_ENV
           (xcrun simctl boot "$SIM" || true) &
-          xcodebuild build-for-testing -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 \
+          xcodebuild build-for-testing -showBuildTimingSummary -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -80 | tee -a out/result.txt; tail -15 build.log >> out/result.txt; echo BUILD FAILED >> out/result.txt; exit 1; }
           echo BUILD OK >> out/result.txt; grep "warning:" build.log | sort -u | grep -v "Metadata extraction" | head -30 >> out/result.txt || true
       - name: Test
