@@ -252,9 +252,11 @@ private struct Box {
         return Box(w: mw * k / c.width, h: mh * k / c.height, pose: p)
     }
     func contains(_ p: CGPoint, _ s: CGSize) -> Bool {
-        let dx = p.x - s.width * (0.5 + pose.x), dy = p.y - s.height * (0.5 + pose.y), r = -pose.rotation * .pi / 180
-        let x = dx * cos(r) - dy * sin(r), y = dx * sin(r) + dy * cos(r)
-        return abs(x) <= max(22, w * s.width / 2) && abs(y) <= max(22, h * s.height / 2)
+        let sw = Double(s.width), sh = Double(s.height), r: Double = -pose.rotation * Double.pi / 180
+        let dx: Double = Double(p.x) - sw * (0.5 + pose.x), dy: Double = Double(p.y) - sh * (0.5 + pose.y)
+        let c: Double = cos(r), n: Double = sin(r)
+        let x: Double = dx * c - dy * n, y: Double = dx * n + dy * c
+        return abs(x) <= max(22, w * sw / 2) && abs(y) <= max(22, h * sh / 2)
     }
 }
 private struct Outline: View {
