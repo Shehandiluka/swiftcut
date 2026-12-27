@@ -79,7 +79,7 @@ enum Haptic {
 }
 
 extension Look {
-    var name: String { switch self { case .none: return "Original"; case .teal: return "Teal & Orange"; default: return rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
+    var name: String { switch self { case .none: return "Original"; case .teal: return "Teal gold"; default: return rawValue.prefix(1).uppercased() + rawValue.dropFirst() } }
     static let groups: [(String, [Look])] = [("Cinema", [.teal, .moody, .film, .midnight, .bleach, .emerald]), ("Life", [.portrait, .golden, .vivid, .crisp, .warm, .cool, .ocean]), ("Soft", [.dreamy, .pastel, .rose, .fade, .sunset]), ("Retro", [.vintage, .cinnamon, .chrome, .neon]), ("Mono", [.mono, .noir, .silver])]
 }
 extension Fx {

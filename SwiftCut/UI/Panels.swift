@@ -581,7 +581,7 @@ private struct WordsPanel: View {
                     .padding(.horizontal, 14).padding(.vertical, 12).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)).padding(.horizontal, 18).accessibilityIdentifier("words")
                     .submitLabel(.return)
                 if !e.typing { FontRow(); PresetStrip(now: t.style) { apply($0) } }
-            }.onChange(of: typing) { _, v in e.typing = v; if v { e.pause(); if e.clock.t < t.start || e.clock.t >= t.end { e.seek(t.start + min(0.5, t.duration / 2)) } } }.onDisappear { e.typing = false }
+            }.onChange(of: typing) { _, v in e.typing = v; if v { e.pause(); if e.clock.t < t.start + 0.45 || e.clock.t >= t.end - 0.25 { e.seek(t.start + min(0.6, t.duration / 2)) } } }.onDisappear { e.typing = false }
             .onAppear { if t.text == L("ඔයාගේ text එක", "Your text") { typing = true } }
         }
     }

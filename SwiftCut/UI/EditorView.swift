@@ -62,7 +62,7 @@ struct EditorView: View {
     private func ask(_ p: Picking) { e.pause(); picking = p; picked = []; showPicker = true }
     private func open(_ p: Panel) { Haptic.select(); e.settle(); panel = p }
     private func close() { e.settle(); panel = nil; if case .joint = e.pick { e.pick = .none } }
-    private func addText() { e.addText(L("ඔයාගේ text එක", "Your text"), style: Captions.styles.first { $0.id == "Clean" }!.style); open(.words) }
+    private func addText() { e.addText(L("ඔයාගේ text එක", "Your text"), style: Captions.styles.first { $0.id == "Clean" }!.style); if let t = e.text { e.seek(t.start + 0.6) }; open(.words) }
 
     private func load(_ items: [PhotosPickerItem]) {
         let mode = picking ?? .clips

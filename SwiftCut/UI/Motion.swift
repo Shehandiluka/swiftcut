@@ -4,6 +4,8 @@ import SwiftUI
 /// Moving previews, drawn by the same engine that makes the video, so what you see in a list is what you get.
 actor MotionMaker {
     static let shared = MotionMaker()
+    /// For the one preview that fills the screen, so it never waits behind a list.
+    static let front = MotionMaker()
     private var made: [String: [UIImage]] = [:], order: [String] = [], bytes = 0
     func frames(_ key: String, count: Int, size: CGSize, draw: @Sendable (Int) -> CIImage?) -> [UIImage] {
         if let m = made[key] { return m }
@@ -26,6 +28,7 @@ enum Samples {
 struct Loop10: View {
     let key: String, count: Int, size: CGSize
     var fps = 10.0
+    var maker = MotionMaker.shared
     let draw: @Sendable (Int) -> CIImage?
     @State private var frames: [UIImage] = []
     @Environment(\.accessibilityReduceMotion) private var still
@@ -37,8 +40,8 @@ struct Loop10: View {
             } else if let f = frames.first { Image(uiImage: f).resizable().scaledToFill() }
         }.task(id: key) {
             // A still for every tile first, then the movement, one tile at a time.
-            if count > 1 { let one = await MotionMaker.shared.frames(key + "#", count: 1, size: size) { _ in draw(count / 3) }; if Task.isCancelled { return }; if frames.isEmpty { frames = one } }
-            let all = await MotionMaker.shared.frames(key, count: count, size: size, draw: draw)
+            if count > 1 { let one = await maker.frames(key + "#", count: 1, size: size) { _ in draw(count / 3) }; if Task.isCancelled { return }; if frames.isEmpty { frames = one } }
+            let all = await maker.frames(key, count: count, size: size, draw: draw)
             if !all.isEmpty { frames = all }
         }
     }
@@ -70,7 +73,7 @@ struct TextPreview: View {
     private let s = CGSize(width: 208, height: 116)
     var body: some View {
         Loop10(key: "tx-\(id)-\(text)-\(style)", count: 20, size: s) { i in
-            var st = style; st.size = min(st.size, 118) * 3.1; if st.words == .oneByOne { st.size *= 0.85 }
+            var st = style; st.size = min(st.size, 104) * 2.15; if st.words == .oneByOne { st.size *= 1.3 }
             let parts = text.split(separator: " ").map(String.init), each = 2.0 / Double(max(1, parts.count))
             let item = TextItem(text: text, start: 0, duration: 2, style: st, words: st.words == .none ? [] : parts.enumerated().map { Word(text: $1, t: Double($0) * each, d: each) })
             let t = Double(i) / 10, base = CIImage(color: CIColor(red: 0.17, green: 0.18, blue: 0.21)).cropped(to: CGRect(origin: .zero, size: s))
@@ -86,11 +89,11 @@ struct TemplateMotion: View {
     var large = false
     var body: some View {
         let full = t.aspect.size, w: CGFloat = large ? 270 : 162, s = CGSize(width: w, height: (w * full.height / full.width).rounded())
-        Loop10(key: "tp-\(t.id)-\(large)", count: min(large ? 80 : 50, max(8, Int(t.length * 10))), size: s) { i in TemplateMotion.scene(t).render(at: Double(i) / 10 + 0.02, size: s) { _ in nil } }
+        Loop10(key: "tp-\(t.id)-\(large)", count: min(large ? 80 : 50, max(8, Int(t.length * 10))), size: s, maker: large ? .front : .shared) { i in TemplateMotion.scene(t).render(at: Double(i) / 10 + 0.02, size: s) { _ in nil } }
     }
     nonisolated static func scene(_ t: Template) -> Scene {
         var p = Project(name: ""); p.clips = t.slots.map { x in var c = Template.empty(x); c.fx = x.fx; c.look = x.look; c.fill = true; return c }
-        let first = abs(t.name.unicodeScalars.reduce(0) { $0 &* 31 &+ Int($1.value) })
+        let first = BuiltIn.all.firstIndex { $0.name == t.name }.map { $0 * 5 + $0 / 6 } ?? 0
         let layers = p.layout.enumerated().map { i, x in Scene.Layer(clip: x.clip, start: x.start, length: x.clip.duration, track: nil, orient: .identity, photo: Samples.url(first + i), into: x.into, out: x.out) }
         return Scene(main: layers, overlays: [], texts: t.texts, background: "000000", best: false)
     }
