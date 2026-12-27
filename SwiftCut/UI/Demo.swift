@@ -28,7 +28,11 @@ enum Demo {
     static func media(_ id: UUID, _ kind: Int, seconds: Double) throws -> Media {
         try FileManager.default.createDirectory(at: Store.folder(id), withIntermediateDirectories: true)
         let s = CGSize(width: 540, height: 960), n = "scene\(kind).mov"
-        try MediaFactory.video(Store.url(id, n), size: s, seconds: seconds, fps: 30) { g, t in scene(g, s, t, kind) }
+        try MediaFactory.video(Store.url(id, n), size: s, seconds: seconds, fps: 30) { g, t in
+            guard let u = Samples.url(kind + 5), let i = UIImage(contentsOfFile: u.path)?.cgImage else { scene(g, s, t, kind); return }
+            let k = 1.05 + 0.05 * t; g.interpolationQuality = .medium
+            g.draw(i, in: CGRect(x: s.width * (1 - k) / 2, y: s.height * (1 - k) / 2, width: s.width * k, height: s.height * k))
+        }
         return Media(file: n, kind: .video, duration: seconds, width: s.width, height: s.height, hasAudio: false)
     }
     private static func make() throws -> Project {

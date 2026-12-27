@@ -183,7 +183,8 @@ final class Scene {
             guard entering, let n = CIFilter.randomGenerator().outputImage else { return img }
             let soft = ImageWork.controls(n.transformed(by: CGAffineTransform(scaleX: w / 9, y: w / 9)).cropped(to: c.insetBy(dx: -w / 4, dy: -w / 4)), 0, 1).clampedToExtent().applyingGaussianBlur(sigma: Double(w) / 16).cropped(to: c)
             let opaque = ImageWork.matrix(soft, r: (1, 1, 1), bias: (0, 0, 0)).composited(over: CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5)).cropped(to: c))
-            return masked(ImageWork.controls(opaque, 0, 9, Float(e * 1.3 - 0.65)))
+            let clamp = CIFilter.colorClamp(); clamp.inputImage = ImageWork.controls(opaque, 0, 9, Float(e * 1.3 - 0.65))
+            return masked(clamp.outputImage ?? opaque)
         case .fadeBlack:
             let q = entering ? max(0, p * 2 - 1) : max(0, 1 - p * 2)
             if entering && p < 0.5 { return CIImage.empty() }

@@ -6,7 +6,10 @@ final class UITests: XCTestCase {
     func start(_ a: String...) { continueAfterFailure = false; app = XCUIApplication(); app.launchArguments = a; app.launch() }
     func tap(_ label: String) {
         let b = app.buttons[label].firstMatch
-        for _ in 0..<6 where !(b.exists && b.frame.midX > 50 && b.frame.midX < app.frame.width - 20) { app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.925)).press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.925))) }
+        for _ in 0..<6 where !(b.exists && b.frame.midX > 50 && b.frame.midX < app.frame.width - 20) {
+            let left = b.exists && b.frame.midX <= 50
+            app.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.3 : 0.85, dy: 0.925)).press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.9 : 0.25, dy: 0.925)))
+        }
         XCTAssertTrue(b.waitForExistence(timeout: 5), label); b.tap()
     }
     func testEditorJourney() {
@@ -28,7 +31,7 @@ final class UITests: XCTestCase {
         XCTAssertTrue(app.buttons["export"].waitForExistence(timeout: 60)); sleep(4)
         tap("Captions"); sleep(7); shot("13-captions"); app.buttons["done"].tap()
         tap("Text"); sleep(1); shot("14-text-group"); tap("Add text"); sleep(7); shot("15-text")
-        if app.keyboards.firstMatch.exists { app.buttons["හරි"].firstMatch.tap(); sleep(1) }
+        app.buttons["done"].tap(); sleep(3); shot("15b-text")
         app.buttons["done"].tap(); tap("Style"); sleep(8); shot("16-style"); app.buttons["done"].tap(); app.buttons["back"].tap()
         if app.buttons["back"].exists { app.buttons["back"].tap() }
         tap("Audio"); tap("Sound FX"); sleep(1); shot("17-sfx"); app.buttons["done"].tap(); app.buttons["back"].tap()

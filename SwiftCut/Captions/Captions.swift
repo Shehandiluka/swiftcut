@@ -96,7 +96,7 @@ enum Captions {
         func s(_ id: String, _ g: Int, _ f: (inout TextStyle) -> Void) -> Preset { var t = TextStyle(); t.size = 76; f(&t); return Preset(id: id, group: g, style: t) }
         return [
             s("Focus", 0) { $0.words = .colour; $0.font = "SCRound"; $0.strokeWidth = 0.32; $0.spoken = "FFD84D" },
-            s("Marker", 0) { $0.words = .box; $0.spoken = "3D7BFF"; $0.shadow = false; $0.strokeWidth = 0.12 },
+            s("Marker", 0) { $0.words = .box; $0.spoken = "3D7BFF"; $0.font = "SCRound" },
             s("Punch", 0) { $0.words = .grow; $0.spoken = "46E58B"; $0.font = "SCHeavy"; $0.size = 94; $0.strokeWidth = 0.5 },
             s("Solo", 0) { $0.words = .oneByOne; $0.font = "SCHeavy"; $0.size = 136; $0.strokeWidth = 0.45 },
             s("Heat", 0) { $0.words = .box; $0.spoken = "FF4B3E"; $0.font = "SCHeavy"; $0.size = 88; $0.shadow = false },

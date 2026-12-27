@@ -12,10 +12,10 @@ struct PanelView: View {
             HStack {
                 Text(title).font(.system(size: 15, weight: .semibold))
                 Spacer()
-                Button(action: close) { Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(width: 46, height: 42) }.accessibilityLabel(L("හරි", "Done")).accessibilityIdentifier("done")
+                Button { if e.typing { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); e.settle() } else { close() } } label: { Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(width: 46, height: 42) }.accessibilityLabel(L("හරි", "Done")).accessibilityIdentifier("done")
             }.padding(.leading, 18).padding(.trailing, 6).frame(height: 42)
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }.frame(height: height).background(Theme.surface)
+        }.frame(height: e.typing ? 118 : height).background(Theme.surface)
     }
     private var height: CGFloat {
         switch panel {
@@ -579,10 +579,10 @@ private struct WordsPanel: View {
             VStack(spacing: 12) {
                 TextField(L("මෙතන type කරන්න", "Type here"), text: Binding(get: { t.text }, set: { v in e.liveText { $0.text = v; Captions.retime(&$0) } }), axis: .vertical).font(.system(size: 16)).lineLimit(1...3).focused($typing)
                     .padding(.horizontal, 14).padding(.vertical, 12).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)).padding(.horizontal, 18).accessibilityIdentifier("words")
-                    .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(L("හරි", "Done")) { typing = false; e.settle() }.fontWeight(.semibold) } }
-                FontRow()
-                PresetStrip(now: t.style) { apply($0) }
-            }.onAppear { if t.text == L("ඔයාගේ text එක", "Your text") { typing = true } }
+                    .submitLabel(.return)
+                if !e.typing { FontRow(); PresetStrip(now: t.style) { apply($0) } }
+            }.onChange(of: typing) { _, v in e.typing = v; if v { e.pause(); if e.clock.t < t.start || e.clock.t >= t.end { e.seek(t.start + min(0.5, t.duration / 2)) } } }.onDisappear { e.typing = false }
+            .onAppear { if t.text == L("ඔයාගේ text එක", "Your text") { typing = true } }
         }
     }
     private func apply(_ s: TextStyle) { e.liveText { var n = s; if $0.words.isEmpty { n.words = .none }; $0.style = n }; e.settle() }

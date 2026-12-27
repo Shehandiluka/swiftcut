@@ -135,7 +135,7 @@ private struct Ruler: View {
             var t = 0.0
             while t <= length + 0.001 {
                 let x = t * scale
-                g.draw(Text(step < 1 ? String(format: "%.1f", t) : timecode(t)).font(.system(size: 9).monospacedDigit()).foregroundColor(Theme.quiet), at: CGPoint(x: x, y: 12), anchor: x == 0 ? .leading : .center)
+                g.draw(Text(step < 1 ? String(format: "%.1f", t) : timecode(t)).font(.system(size: 9).monospacedDigit()).foregroundColor(Theme.quiet), at: CGPoint(x: x == 0 ? 6 : x, y: 12), anchor: x == 0 ? .leading : .center)
                 for k in 1..<4 { let q = x + step * scale * Double(k) / 4; if q < length * scale { g.fill(Path(ellipseIn: CGRect(x: q - 1, y: 11, width: 2, height: 2)), with: .color(Theme.quiet.opacity(0.45))) } }
                 t += step
             }

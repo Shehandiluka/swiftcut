@@ -18,6 +18,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     @Published var busyValue: Double?
     @Published var note: String?
     @Published var arranging = false
+    @Published var typing = false
     let clock = Clock()
     let player = AVPlayer()
 

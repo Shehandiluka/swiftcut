@@ -342,13 +342,13 @@ enum ImageWork {
             let p = (t * 1.6).truncatingRemainder(dividingBy: 1)
             return fade(scaled(img, 1 + 0.35 * p, about: c), (1 - p) * 0.45 * k).composited(over: img).cropped(to: e)
         case .zoomBlur: let f = CIFilter.zoomBlur(); f.center = c; f.amount = Float(w / 1080 * 46 * k * (0.35 + 0.65 * beat)); return through(f)
-        case .kaleido: let f = CIFilter.sixfoldReflectedTile(); f.center = c; f.angle = Float(t * 0.25); f.width = Float(w * (0.62 - 0.3 * k)); return through(f, wide: false)
+        case .kaleido: let f = CIFilter.kaleidoscope(); f.center = CGPoint(x: c.x, y: c.y + e.height * 0.06 * sin(t)); f.count = Int(4 + 4 * k); f.angle = Float(t * 0.35); return through(f)
         case .pixel: let f = CIFilter.pixellate(); f.center = c; f.scale = Float(max(2, w * 0.045 * k * (0.5 + 0.5 * beat))); return through(f)
-        case .halftone: let f = CIFilter.dotScreen(); f.center = c; f.angle = 0.4; f.width = Float(max(3, w * 0.012)); f.sharpness = 0.75; return mix(blend(through(f), over: img, .softLight).cropped(to: e), img, k)
+        case .halftone: let f = CIFilter.dotScreen(); f.center = c; f.angle = 0.4; f.width = Float(max(3, w * 0.012)); f.sharpness = 0.75; return mix(blend(through(f), over: img, .softLight).cropped(to: e), img, k * 0.6)
         case .edges:
             let f = CIFilter.edges(); f.intensity = Float(5 * k)
             let hue = CIFilter.hueAdjust(); hue.inputImage = controls(through(f), 2.4, 1.1); hue.angle = Float(t * 1.5)
-            return blend(hue.outputImage ?? img, over: controls(img, 0.7, 1, Float(-0.28 * k)), .screen).cropped(to: e)
+            return blend(hue.outputImage ?? img, over: controls(img, 0.7, 1, Float(-0.16 * k)), .screen).cropped(to: e)
         case .leak:
             let g = CIFilter.radialGradient(), x = e.minX + w * (0.1 + 0.9 * (0.5 + 0.5 * sin(t * 1.1)))
             g.center = CGPoint(x: x, y: e.minY + e.height * (0.62 + 0.25 * cos(t * 0.8))); g.radius0 = 0; g.radius1 = Float(w * 0.85)

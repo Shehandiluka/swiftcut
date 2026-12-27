@@ -30,8 +30,8 @@ struct EditorView: View {
         VStack(spacing: 0) {
             top
             Preview(editPanel: { open(.words) }, masking: panel == .mask).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 6)
-            Transport(full: { full = true })
-            if e.project.isEmpty { empty } else {
+            if !e.typing { Transport(full: { full = true }) }
+            if e.typing { EmptyView() } else if e.project.isEmpty { empty } else {
                 TimelineArea(add: { ask(.clips) }, music: { open(.music) }, text: { addText() }).frame(height: panel == nil ? 232 : 118)
             }
             ZStack {
@@ -40,7 +40,7 @@ struct EditorView: View {
         }
         .background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text).environmentObject(e)
         .statusBarHidden().persistentSystemOverlays(.hidden)
-        .animation(.spring(duration: 0.28, bounce: 0.05), value: panel)
+        .animation(.spring(duration: 0.28, bounce: 0.05), value: panel).animation(.easeOut(duration: 0.2), value: e.typing)
         .onChange(of: e.pick) { _, n in
             e.settle(); Haptic.select()
             if n != .none { group = nil }

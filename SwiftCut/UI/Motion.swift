@@ -5,13 +5,12 @@ import SwiftUI
 actor MotionMaker {
     static let shared = MotionMaker()
     private var made: [String: [UIImage]] = [:], order: [String] = [], bytes = 0
-    func frames(_ key: String, count: Int, size: CGSize, draw: @Sendable (Int) -> CIImage?) async -> [UIImage] {
+    func frames(_ key: String, count: Int, size: CGSize, draw: @Sendable (Int) -> CIImage?) -> [UIImage] {
         if let m = made[key] { return m }
         var out: [UIImage] = []
         for i in 0..<count {
             if Task.isCancelled { return [] }
             if let c = draw(i), let g = Compositor.context.createCGImage(c, from: CGRect(origin: .zero, size: size), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) { out.append(UIImage(cgImage: g)) }
-            await Task.yield()
         }
         made[key] = out; order.append(key); bytes += out.count * Int(size.width * size.height) * 4
         while bytes > 110_000_000, order.count > 1 { let k = order.removeFirst(); bytes -= (made[k]?.count ?? 0) * Int((made[k]?.first?.size.width ?? 0) * (made[k]?.first?.size.height ?? 0)) * 4; made[k] = nil }
@@ -36,7 +35,12 @@ struct Loop10: View {
             if frames.count > 1, !still {
                 TimelineView(.periodic(from: .now, by: 1 / fps)) { t in Image(uiImage: frames[Int(t.date.timeIntervalSinceReferenceDate * fps) % frames.count]).resizable().scaledToFill() }
             } else if let f = frames.first { Image(uiImage: f).resizable().scaledToFill() }
-        }.task(id: key) { frames = await MotionMaker.shared.frames(key, count: count, size: size, draw: draw) }
+        }.task(id: key) {
+            // A still for every tile first, then the movement, one tile at a time.
+            if count > 1 { let one = await MotionMaker.shared.frames(key + "#", count: 1, size: size) { _ in draw(count / 3) }; if Task.isCancelled { return }; if frames.isEmpty { frames = one } }
+            let all = await MotionMaker.shared.frames(key, count: count, size: size, draw: draw)
+            if !all.isEmpty { frames = all }
+        }
     }
 }
 
@@ -84,7 +88,7 @@ struct TemplateMotion: View {
         let full = t.aspect.size, w: CGFloat = large ? 270 : 162, s = CGSize(width: w, height: (w * full.height / full.width).rounded())
         Loop10(key: "tp-\(t.id)-\(large)", count: min(large ? 80 : 50, max(8, Int(t.length * 10))), size: s) { i in TemplateMotion.scene(t).render(at: Double(i) / 10 + 0.02, size: s) { _ in nil } }
     }
-    static func scene(_ t: Template) -> Scene {
+    nonisolated static func scene(_ t: Template) -> Scene {
         var p = Project(name: ""); p.clips = t.slots.map { x in var c = Template.empty(x); c.fx = x.fx; c.look = x.look; c.fill = true; return c }
         let first = abs(t.name.unicodeScalars.reduce(0) { $0 &* 31 &+ Int($1.value) })
         let layers = p.layout.enumerated().map { i, x in Scene.Layer(clip: x.clip, start: x.start, length: x.clip.duration, track: nil, orient: .identity, photo: Samples.url(first + i), into: x.into, out: x.out) }
