@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SwiftCut template</title>
+<meta name="description" content="Open this template in SwiftCut and add your own videos and photos.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer">
+<style>
+*{box-sizing:border-box;margin:0}body{min-height:100vh;display:grid;align-content:center;gap:28px;padding:32px 24px;background:#0c0d0f;color:#f4f5f7;font:17px/1.55 "Noto Sans Sinhala",system-ui,sans-serif;max-width:460px;margin:auto}
+.film{display:flex;gap:4px;height:120px}.film i{flex:var(--n,1);border-radius:8px;background:linear-gradient(160deg,#3d7bff,#24272d 70%);opacity:.9}.film i:nth-child(3n+2){background:linear-gradient(160deg,#ff8a3d,#24272d 70%)}.film i:nth-child(3n){background:linear-gradient(160deg,#46e58b,#24272d 70%)}
+h1{font-size:30px;line-height:1.25;letter-spacing:-.01em;overflow-wrap:anywhere}p{color:#a5abb6}a{display:block;text-align:center;padding:16px;border-radius:13px;background:#3d7bff;color:#fff;font-weight:600;text-decoration:none}a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style></head><body>
+<div class="film" id="film" aria-hidden="true"></div>
+<div><h1 id="name">SwiftCut template</h1><p id="about">ඔයාගේ වීඩියෝ සහ ෆොටෝ දාලා මේ template එකෙන්ම වීඩියෝ එකක් හදන්න.</p></div>
+<a id="open" href="#">SwiftCut එකෙන් open කරන්න</a>
+<p>මේක වැඩ කරන්නේ SwiftCut app එක තියෙන iPhone එකක. Button එක වැඩ නැත්නම් මුලින් app එක install කරන්න.</p>
+<script>
+const h=location.hash.slice(1),bad=()=>{document.getElementById('name').textContent='Link එක වැරදියි';document.getElementById('about').textContent='සම්පූර්ණ link එකම copy වෙලාද බලන්න.';document.getElementById('open').remove()};
+if(!/^[\w-]{20,14000}$/.test(h))bad();else{
+ document.getElementById('open').href='swiftcut://t#'+h;
+ (async()=>{try{const b=Uint8Array.from(atob(h.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  const t=JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+  document.getElementById('name').textContent=String(t.name).slice(0,80);document.title=String(t.name).slice(0,80)+' · SwiftCut';
+  const f=document.getElementById('film');for(const s of t.slots.slice(0,14)){const i=document.createElement('i');i.style.setProperty('--n',Math.min(20,Math.max(.2,Number(s.length)||1)));f.append(i)}
+  document.getElementById('about').textContent=`Clips ${t.slots.length}ක් දාන්න පුළුවන්. ඔයාගේ වීඩියෝ සහ ෆොටෝ දාලා මේ template එකෙන්ම හදන්න.`}catch{}})()}
+</script></body></html>

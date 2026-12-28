@@ -68,6 +68,7 @@ enum MaskShape: String, Codable, CaseIterable { case none, line, mirror, circle,
 enum VoiceFx: String, Codable, CaseIterable { case none, deep, high, robot, phone, megaphone, hall, echo }
 /// A processed copy of a sound, and how it was made.
 struct SoundWork: Codable, Equatable { var file: String; var noise = 0.0; var fx = VoiceFx.none }
+struct Retouch: Codable, Equatable { var smooth = 0.5, light = 0.2, even = 0.3, eyes = 0.2 }
 struct Stab: Codable, Equatable { var file: String; var strength = 0.5 }
 enum LoopAnim: String, Codable, CaseIterable { case beat, wiggle, float, shake, spin }
 enum Badge: String, Codable, CaseIterable { case pill, bubble, burst, ribbon, stamp }
@@ -150,6 +151,7 @@ struct Clip: Codable, Equatable, Identifiable {
     @Added var pro = Pro()
     var sound: SoundWork?
     var stab: Stab?
+    var retouch: Retouch?
 
     static let curvePieces = 24
     func multiplier(_ f: Double) -> Double {
@@ -230,6 +232,7 @@ struct TextItem: Codable, Equatable, Identifiable {
     var words: [Word] = []
     var isCaption = false
     var sticker: Bool?
+    var under: Bool?              // the second language, shown below a caption
     func pose(at t: Double) -> Pose { Keys.value(keys, rest: pose, at: t) }
     var end: Double { start + duration }
 }
@@ -247,6 +250,7 @@ struct AudioItem: Codable, Equatable, Identifiable {
     var fadeOut = 0.0
     var beats: [Double] = []      // in source seconds
     var sound: SoundWork?
+    var auto: Bool?               // put there by One-tap edit
     var end: Double { start + duration }
 }
 

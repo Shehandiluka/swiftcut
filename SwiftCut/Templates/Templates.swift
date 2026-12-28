@@ -44,7 +44,7 @@ struct Template: Codable, Identifiable, Equatable {
             let u = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
             try d.write(to: u); defer { try? FileManager.default.removeItem(at: u) }
             item = try await Store.importAudio(u, name: name, into: id)
-        } else if let m = music, let u = Music.url(m) { item = try await Store.importAudio(u, name: Music.title(m), into: id) }
+        } else if let m = music, let u = try? await Library.shared.track(m) { item = try await Store.importAudio(u, name: Music.title(m), into: id) }
         if var a = item { a.duration = min(a.total, len); a.volume = volume; a.fadeOut = min(0.8, len / 4); p.audios = [a] }
         return p
     }
@@ -69,7 +69,7 @@ struct Template: Codable, Identifiable, Equatable {
         var t = Template(name: p.name, slots: p.clips.map { Slot(length: $0.duration, transition: $0.transition, fx: $0.fx, look: $0.look, curve: $0.media.kind == .video ? $0.curve : [], fill: $0.fill) })
         t.aspect = p.aspect; t.background = p.background; t.texts = p.texts.filter { !$0.isCaption }
         if let a = p.audios.first(where: { $0.name != Voice.name }) {
-            if let b = Music.all.first(where: { $0.en == a.name }) { t.music = b.id } else { t.sound = try Data(contentsOf: Store.url(p.id, a.file)) }
+            if let b = (Music.all + Library.shared.music).first(where: { $0.en == a.name }) { t.music = b.id } else { t.sound = try Data(contentsOf: Store.url(p.id, a.file)) }
             t.volume = a.volume
         }
         return t
@@ -143,11 +143,13 @@ struct Template: Codable, Identifiable, Equatable {
     }
 }
 
-struct Loop: Identifiable { let id: String, si: String, en: String, bpm: Double }
+struct Loop: Identifiable, Codable, Equatable { let id: String, si: String, en: String, bpm: Double }
 enum Music {
     static let all = [Loop(id: "baila", si: "බයිලා", en: "Baila", bpm: 126), Loop(id: "beat", si: "බීට්", en: "Beat", bpm: 120), Loop(id: "lofi", si: "ලෝෆයි", en: "Lo-fi", bpm: 84), Loop(id: "calm", si: "සන්සුන්", en: "Calm", bpm: 72)]
-    static func title(_ id: String) -> String { all.first { $0.id == id }?.en ?? id }
-    static func url(_ id: String) -> URL? { Bundle.main.url(forResource: id, withExtension: "m4a") }
+    static func find(_ id: String) -> Loop? { all.first { $0.id == id } ?? Library.shared.music.first { $0.id == id } }
+    static func title(_ id: String) -> String { find(id)?.en ?? id }
+    /// Bundled, or fetched from the library before.
+    static func url(_ id: String) -> URL? { Bundle.main.url(forResource: id, withExtension: "m4a") ?? Library.saved(id) }
 }
 
 /// Saved and shared templates.

@@ -1,7 +1,7 @@
 # Builds the app on a GitHub Mac, runs the tests on a simulator and puts pictures and results on the ci-out branch.
 name: App
 on:
-  push: { branches: [main] }
+  push: { branches: [main], paths-ignore: ["library/**", "docs/**", "**.md"] }
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: app, cancel-in-progress: true }
@@ -9,7 +9,7 @@ jobs:
   app:
     strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-15, macos-26] } }  # ARM Macs are often short; whichever starts first answers first
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 70
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -26,7 +26,7 @@ jobs:
         env: { TEST_RUNNER_OUT: /tmp/frames }
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build -resultBundlePath t.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|Executed|EXPORT|BEATS|STAB|TRACK|NOISE|DUCK|Fatal|crash" | tee -a out/result.txt
+          xcodebuild test-without-building -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build -resultBundlePath t.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|Executed|EXPORT|BEATS|STAB|TRACK|NOISE|DUCK|ERASE|SKIN|LINK|AUTO|Fatal|crash" | tee -a out/result.txt
       - name: Keep the results
         if: always()
         run: |

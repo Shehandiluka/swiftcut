@@ -211,6 +211,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         if a.duration < 0.05 { a.duration = a.total }
         edit { $0.audios.append(a) }; pick = .audio(a.id)
     }
+    func use(_ p: Project) { pick = .none; edit { $0 = p } }
     func setCaptions(_ items: [TextItem]) { edit { p in p.texts.removeAll(where: \.isCaption); p.texts += items } }
 
     // MARK: cutting and moving
@@ -343,7 +344,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     private var work: Task<Void, Never>?
     func cancelWork() { work?.cancel() }
     /// Runs something slow behind the progress card; a second one can't start until it is over.
-    private func slowly(_ title: String, _ f: @escaping (@escaping (Double) -> Void) async throws -> Void) {
+    func slowly(_ title: String, _ f: @escaping (@escaping (Double) -> Void) async throws -> Void) {
         guard busy == nil else { return }
         pause(); busy = title; busyValue = 0
         work = Task {
@@ -432,7 +433,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         } }
     }
     func joinCaption(_ id: UUID) {
-        let l = project.texts.filter(\.isCaption).sorted { $0.start < $1.start }
+        let l = project.texts.filter { $0.isCaption && $0.under != true }.sorted { $0.start < $1.start }
         guard let i = l.firstIndex(where: { $0.id == id }), i + 1 < l.count else { return }
         var a = l[i]; let b = l[i + 1], off = b.start - a.start
         a.text += " " + b.text; a.words += b.words.map { Word(text: $0.text, t: $0.t + off, d: $0.d) }; a.duration = b.end - a.start

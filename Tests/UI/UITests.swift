@@ -49,6 +49,25 @@ final class UITests: XCTestCase {
         tap("Canvas"); sleep(1); shot("36-canvas"); app.buttons["done"].tap()
         tap("Audio"); tap("Auto duck"); sleep(2); shot("37-duck")
     }
+    func testSmart() {
+        start("-demo", "-sinhala")
+        XCTAssertTrue(app.buttons["export"].waitForExistence(timeout: 60)); sleep(4); shot("40-tools")
+        tap("One-tap"); sleep(1); shot("41-auto"); app.buttons["done"].tap()
+        tap("Ask"); sleep(1); shot("42-ask"); app.buttons["කළු සුදු කරන්න"].firstMatch.tap(); sleep(2); shot("43-asked"); app.buttons["done"].tap()
+        tap("Words"); sleep(2); app.buttons["කඳුකරේ"].firstMatch.tap(); app.buttons["බලන්න"].firstMatch.tap(); sleep(1); shot("44-words"); app.buttons["cutWords"].tap(); sleep(2); shot("45-words-cut"); app.buttons["wordsDone"].tap(); sleep(1)
+        tap("Text"); tap("Translate"); sleep(1); shot("46-translate"); app.buttons["done"].tap(); tap("AI voice"); sleep(1); shot("47-ai-voice"); app.buttons["done"].tap(); app.buttons["back"].tap()
+        tap("Edit"); tap("Retouch"); sleep(1); app.buttons["Natural"].tap(); sleep(1); shot("48-retouch"); app.buttons["done"].tap()
+        tap("Remove"); sleep(1); shot("49-remove"); app.buttons["runErase"].tap(); sleep(9); shot("50-removed"); app.buttons["back"].tap()
+        tap("Audio"); tap("Music"); sleep(12); shot("51-music")
+    }
+    func testNewScreens() {
+        start("-sinhala", "-nopicker")
+        XCTAssertTrue(app.buttons["Ad maker"].waitForExistence(timeout: 30)); sleep(2); shot("52-home")
+        app.buttons["Ad maker"].tap(); sleep(2); shot("53-ad"); app.buttons["closeAd"].tap(); sleep(1)
+        app.buttons["Teleprompter"].tap(); sleep(3); if app.buttons["writeScript"].exists { app.buttons["writeScript"].tap(); sleep(1); app.textViews["script"].typeText("Welcome back. Today I will show you three easy ways to grow your little shop."); app.buttons["scriptDone"].tap(); sleep(1) }; shot("54-teleprompter"); app.buttons["closeCamera"].tap(); sleep(1)
+        app.buttons["Settings"].tap(); sleep(1); shot("55-settings"); app.swipeDown(velocity: .fast); sleep(1)
+        app.tabBars.buttons["Templates"].tap(); sleep(15); shot("56-online-templates")
+    }
     func testNewProjectEnglish() {
         start("-english", "-nopicker")
         app.buttons["new"].tap(); sleep(2); shot("21-empty"); app.buttons["close"].tap(); sleep(1); shot("22-home-english")

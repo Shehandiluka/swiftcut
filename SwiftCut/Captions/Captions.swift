@@ -184,11 +184,15 @@ enum Speech {
 
     /// Swift Labs' own speech service, the one Swift Akuru uses. No key is stored in the app.
     private static func server(_ wav: Data, _ lang: Captions.Language) async throws -> String {
+        let j = try await call("voice", ["audio": wav.base64EncodedString(), "mime": "audio/wav", "target": lang.rawValue, "targetName": lang.english])
+        return (j["transcript"] as? String) ?? (j["translation"] as? String) ?? ""
+    }
+
+    static func call(_ path: String, _ body: [String: Any]) async throws -> [String: Any] {
         let d = UserDefaults.standard
         let id = d.string(forKey: "installId") ?? { let v = UUID().uuidString; d.set(v, forKey: "installId"); return v }()
-        let j = try await post(URL(string: "https://swiftakuru-chat.shehandsandeep.workers.dev/v1/app/voice")!, [:],
-                               ["audio": wav.base64EncodedString(), "mime": "audio/wav", "target": lang.rawValue, "targetName": lang.english, "installId": id])
-        return (j["transcript"] as? String) ?? (j["translation"] as? String) ?? ""
+        var b = body; b["installId"] = id
+        return try await post(URL(string: "https://swiftakuru-chat.shehandsandeep.workers.dev/v1/app/" + path)!, [:], b)
     }
 
     private static func gemini(_ wav: Data, _ lang: Captions.Language, _ key: String) async throws -> String {
@@ -200,7 +204,7 @@ enum Speech {
         return ((c?["parts"] as? [[String: Any]]) ?? []).compactMap { $0["text"] as? String }.joined()
     }
 
-    private static func post(_ url: URL, _ headers: [String: String], _ body: [String: Any]) async throws -> [String: Any] {
+    static func post(_ url: URL, _ headers: [String: String], _ body: [String: Any]) async throws -> [String: Any] {
         var r = URLRequest(url: url); r.httpMethod = "POST"; r.timeoutInterval = 90
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         headers.forEach { r.setValue($1, forHTTPHeaderField: $0) }

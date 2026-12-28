@@ -3,9 +3,9 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum Panel: String, Identifiable { case speed, volume, look, adjust, fx, cutout, blend, place, transition, canvas, words, style, captions, music, sfx, fade, mask, chroma, stickers, track, stab, voice; var id: String { rawValue } }
+enum Panel: String, Identifiable { case speed, volume, look, adjust, fx, cutout, blend, place, transition, canvas, words, style, captions, music, sfx, fade, mask, chroma, stickers, track, stab, voice, auto, ask, speak, translate, retouch, erase; var id: String { rawValue } }
 /// What a new project should do as soon as its first clips are in.
-enum Intent: String { case captions, cutout, silence, none }
+enum Intent: String { case captions, cutout, silence, auto, retouch, none }
 
 struct EditorView: View {
     @StateObject private var e: Editor
@@ -20,6 +20,7 @@ struct EditorView: View {
     @State private var exporting = false
     @State private var full = false
     @State private var listing = false
+    @State private var byWords = false
     @State private var target = CGRect(x: 0.35, y: 0.38, width: 0.3, height: 0.18)
     @State private var follow = true
     @State private var intent: Intent
@@ -32,7 +33,7 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             top
-            Preview(editPanel: { open(.words) }, masking: panel == .mask, target: panel == .track ? $target : nil).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 6)
+            Preview(editPanel: { open(.words) }, masking: panel == .mask, target: panel == .track || panel == .erase ? $target : nil).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 6)
             if !e.typing { Transport(full: { full = true }) }
             if e.typing { EmptyView() } else if e.project.isEmpty { empty } else {
                 TimelineArea(add: { ask(.clips) }, music: { open(.music) }, text: { addText() }).frame(height: panel == nil ? 232 : 118)
@@ -52,6 +53,7 @@ struct EditorView: View {
         .photosPicker(isPresented: $showPicker, selection: $picked, maxSelectionCount: picking == .clips ? 60 : 1, selectionBehavior: .ordered, matching: .any(of: [.videos, .images]))
         .onChange(of: picked) { _, items in if !items.isEmpty { load(items) } }
         .sheet(isPresented: $listing) { CaptionList().environmentObject(e) }
+        .sheet(isPresented: $byWords) { WordEditor().environmentObject(e) }
         .sheet(isPresented: $exporting) { ExportView(project: e.project) }
         .fullScreenCover(isPresented: $full) { FullPreview().environmentObject(e) }
         .overlay {
@@ -61,7 +63,7 @@ struct EditorView: View {
         .overlay(alignment: .top) { if let n = e.note { Text(n).font(.system(size: 13, weight: .medium)).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 11).background(.ultraThinMaterial, in: Capsule()).padding(.top, 54).padding(.horizontal, 20).transition(.move(edge: .top).combined(with: .opacity)).task(id: n) { try? await Task.sleep(nanoseconds: 3_200_000_000); withAnimation { e.note = nil } } } }
         .errorAlert($e.problem)
         .onAppear { if fresh, !ProcessInfo.processInfo.arguments.contains("-nopicker") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if e.project.isEmpty { ask(.clips) } } } }
-        .onDisappear { e.close() }
+        .onDisappear { e.close(); Backup.afterEditing() }
     }
     private func ask(_ p: Picking) { e.pause(); picking = p; picked = []; showPicker = true }
     private func open(_ p: Panel) { Haptic.select(); e.settle(); panel = p }
@@ -82,7 +84,7 @@ struct EditorView: View {
                 case .replace: if let f = m.first { e.replace(with: f) }
                 }
                 let i = intent; intent = .none
-                switch i { case .captions: e.pick = .none; panel = .captions; case .cutout: panel = .cutout; case .silence: await e.cutSilence(); case .none: break }
+                switch i { case .captions: e.pick = .none; panel = .captions; case .cutout: panel = .cutout; case .silence: await e.cutSilence(); case .auto: e.pick = .none; panel = .auto; case .retouch: panel = .retouch; case .none: break }
             } catch { e.problem = error.localizedDescription }
         }
     }
@@ -110,7 +112,8 @@ struct EditorView: View {
 
     private func fits(_ p: Panel) -> Bool {
         switch p {
-        case .canvas, .captions, .music, .sfx, .fx, .stickers: return true
+        case .canvas, .captions, .music, .sfx, .fx, .stickers, .auto, .ask, .speak, .translate: return true
+        case .erase, .retouch: return e.clip != nil
         case .track: if case .overlay = e.pick { return true }; return e.text != nil
         case .stab: return e.clip?.media.kind == .video
         case .voice: return e.audio != nil || e.clip?.media.hasAudio == true
@@ -160,17 +163,24 @@ struct EditorView: View {
                         if group == .audio {
                             tool("Music", "music.note") { open(.music) }
                             tool("Sound FX", "waveform.badge.plus") { open(.sfx) }
+                            tool("AI voice", "person.wave.2") { open(.speak) }
                             tool(mic.on ? "Stop" : "Voice-over", mic.on ? "stop.circle.fill" : "mic", hot: mic.on) { Task { mic.on ? await mic.stop(e) : await mic.start(e) } }
                             if !e.project.audios.isEmpty { tool("Auto duck", "arrow.down.right.and.arrow.up.left", lit: e.project.duck != nil) { e.toggleDuck() } }
                         } else if group == .text {
                             tool("Add text", "plus.square.dashed") { addText() }
                             tool("Auto captions", "captions.bubble") { open(.captions) }
+                            tool("Edit by words", "text.badge.minus") { e.pause(); byWords = true }
+                            tool("Translate", "character.bubble") { open(.translate) }
+                            tool("AI voice", "person.wave.2") { open(.speak) }
                         } else {
+                            tool("One-tap", "wand.and.stars") { open(.auto) }
+                            tool("Ask", "mic") { open(.ask) }
                             tool("Edit", "scissors") { let t = e.clock.t; if let c = e.project.layout.last(where: { t >= $0.start - 0.01 }) { e.pick = .clip(c.clip.id) } }
                             tool("Audio", "music.note") { group = .audio }
                             tool("Text", "textformat") { group = .text }
                             tool("Stickers", "face.smiling") { open(.stickers) }
                             tool("Captions", "captions.bubble") { open(.captions) }
+                            tool("Words", "text.badge.minus") { e.pause(); byWords = true }
                             tool("Overlay", "square.on.square") { ask(.overlay) }
                             tool("Effects", "sparkles") { open(.fx) }
                             tool("Filters", "camera.filters") { onClip(.look) }
@@ -191,6 +201,8 @@ struct EditorView: View {
         tool("Delete", "trash") { e.remove() }
         tool("Filters", "camera.filters") { open(.look) }
         tool("Adjust", "slider.horizontal.3") { open(.adjust) }
+        tool("Retouch", "face.dashed") { open(.retouch) }
+        tool("Remove", "eraser") { let s = e.clip.map { e.start(of: $0.id) } ?? 0, d = e.clip?.duration ?? 0; if e.clock.t < s || e.clock.t > s + d - 0.05 { e.seek(s + 0.05) }; open(.erase) }
         tool("Cutout", "person.crop.rectangle") { open(.cutout) }
         if video { tool("Stabilize", "hand.raised.slash") { open(.stab) } }
         tool("Reframe", "person.crop.rectangle.stack") { e.reframe(all: false) }

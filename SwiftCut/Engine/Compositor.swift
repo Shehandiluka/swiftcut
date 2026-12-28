@@ -90,6 +90,7 @@ final class Scene {
             img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
         }
         if c.flipped { img = img.transformed(by: CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: img.extent.width, ty: 0)) }
+        if let r = c.retouch { img = Face.retouch(img, r) }
         if c.cutout { img = ImageWork.cutout(img, photo: l.photo.map { "\($0.lastPathComponent)-\(c.quarterTurns)-\(c.flipped)" }, best: best) }
         if let k = c.chroma { img = ImageWork.chroma(img, k) }
         img = ImageWork.adjust(img, c.adjust)

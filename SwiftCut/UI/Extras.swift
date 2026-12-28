@@ -161,7 +161,7 @@ struct CaptionList: View {
     @State private var with = ""
     @State private var finding = false
     @FocusState private var on: UUID?
-    private var list: [TextItem] { e.project.texts.filter(\.isCaption).sorted { $0.start < $1.start } }
+    private var list: [TextItem] { e.project.texts.filter { $0.isCaption && $0.under != true }.sorted { $0.start < $1.start } }
     var body: some View {
         VStack(spacing: 0) {
             head

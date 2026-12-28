@@ -1,0 +1,168 @@
+{
+ "music": [
+  {
+   "id": "neon-run",
+   "si": "නියොන්",
+   "en": "Neon run",
+   "bpm": 124.0,
+   "mood": "Energy"
+  },
+  {
+   "id": "street",
+   "si": "පාරේ",
+   "en": "Street",
+   "bpm": 92.0,
+   "mood": "Energy"
+  },
+  {
+   "id": "gym",
+   "si": "ජිම්",
+   "en": "Push it",
+   "bpm": 132.0,
+   "mood": "Energy"
+  },
+  {
+   "id": "rain-tea",
+   "si": "වැස්සයි තේයි",
+   "en": "Rain and tea",
+   "bpm": 78.0,
+   "mood": "Chill"
+  },
+  {
+   "id": "sunday",
+   "si": "ඉරිදා",
+   "en": "Slow Sunday",
+   "bpm": 86.0,
+   "mood": "Chill"
+  },
+  {
+   "id": "lagoon",
+   "si": "කලපුව",
+   "en": "Lagoon",
+   "bpm": 100.0,
+   "mood": "Chill"
+  },
+  {
+   "id": "kandy",
+   "si": "පෙරහැර",
+   "en": "Perahera",
+   "bpm": 112.0,
+   "mood": "Festive"
+  },
+  {
+   "id": "avurudu",
+   "si": "අවුරුදු",
+   "en": "Avurudu",
+   "bpm": 128.0,
+   "mood": "Festive"
+  },
+  {
+   "id": "wedding",
+   "si": "මඟුල",
+   "en": "Poruwa",
+   "bpm": 74.0,
+   "mood": "Festive"
+  },
+  {
+   "id": "kingdom",
+   "si": "රජදහන",
+   "en": "Kingdom",
+   "bpm": 80.0,
+   "mood": "Cinematic"
+  },
+  {
+   "id": "sunrise",
+   "si": "හිරු එළිය",
+   "en": "First light",
+   "bpm": 90.0,
+   "mood": "Cinematic"
+  },
+  {
+   "id": "shopfront",
+   "si": "කඩපිල",
+   "en": "Shopfront",
+   "bpm": 116.0,
+   "mood": "Business"
+  },
+  {
+   "id": "fresh",
+   "si": "නැවුම්",
+   "en": "Fresh",
+   "bpm": 104.0,
+   "mood": "Business"
+  }
+ ],
+ "templates": [
+  {
+   "id": "new-stock",
+   "uuid": "B73B09D7-A56E-5F12-A129-BB5221F9B01D",
+   "group": "Business"
+  },
+  {
+   "id": "flash-sale",
+   "uuid": "EA45550C-3F3D-5509-B373-129B347EA84F",
+   "group": "Business"
+  },
+  {
+   "id": "menu-today",
+   "uuid": "5142A2EC-78E0-59D1-A081-21457445CC15",
+   "group": "Business"
+  },
+  {
+   "id": "salon",
+   "uuid": "C6451D83-C252-519D-99C5-61A04309E0BC",
+   "group": "Business"
+  },
+  {
+   "id": "road-trip",
+   "uuid": "B91856D8-0AF6-52EB-A7F1-5D17C95E9545",
+   "group": "Travel"
+  },
+  {
+   "id": "sea-day",
+   "uuid": "1D6FFB7E-2B63-5447-B05B-9D64FCF054C5",
+   "group": "Travel"
+  },
+  {
+   "id": "top-of-hill",
+   "uuid": "0DD12DAB-1A53-5F1D-8355-71472C577C1E",
+   "group": "Travel"
+  },
+  {
+   "id": "perahera",
+   "uuid": "2438B636-D6D6-5922-A7FE-4173A26C5308",
+   "group": "Festive"
+  },
+  {
+   "id": "avurudu-day",
+   "uuid": "E28B4571-E41F-51B0-BD18-122853C9FD73",
+   "group": "Festive"
+  },
+  {
+   "id": "poruwa",
+   "uuid": "9C7ABD3A-49C9-5D6E-A1F8-F7800B6B495F",
+   "group": "Love"
+  },
+  {
+   "id": "missing-you",
+   "uuid": "73229FEC-6237-5B74-9E4A-90DA03B60A04",
+   "group": "Love"
+  },
+  {
+   "id": "street-style",
+   "uuid": "58DBD0DB-509E-5969-A31D-4E84557A6B38",
+   "group": "Energy"
+  },
+  {
+   "id": "workout",
+   "uuid": "1A6C5579-45EB-5481-A1E8-96E0671D4143",
+   "group": "Energy"
+  },
+  {
+   "id": "king-story",
+   "uuid": "3F59FB63-B334-58C3-B93A-B1C33586C5B5",
+   "group": "Cinematic"
+  }
+ ],
+ "link": "https://shehandiluka.github.io/swiftcut/t/"
+}
