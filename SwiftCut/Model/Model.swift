@@ -65,6 +65,13 @@ struct Grade: Codable, Equatable {
     var isFlat: Bool { lut == nil && curves.allSatisfy { $0 == Grade.flat } && hsl.allSatisfy { $0 == HSL() } }
 }
 enum MaskShape: String, Codable, CaseIterable { case none, line, mirror, circle, rect, heart, star }
+enum VoiceFx: String, Codable, CaseIterable { case none, deep, high, robot, phone, megaphone, hall, echo }
+/// A processed copy of a sound, and how it was made.
+struct SoundWork: Codable, Equatable { var file: String; var noise = 0.0; var fx = VoiceFx.none }
+struct Stab: Codable, Equatable { var file: String; var strength = 0.5 }
+enum LoopAnim: String, Codable, CaseIterable { case beat, wiggle, float, shake, spin }
+enum Badge: String, Codable, CaseIterable { case pill, bubble, burst, ribbon, stamp }
+enum Drawn: String, Codable, CaseIterable { case arrow, curve, circle, box, underline, highlight, cross, check, spark, heart, star, bolt }
 struct Mask: Codable, Equatable {
     var shape = MaskShape.none
     var x = 0.0, y = 0.0, w = 0.6, h = 0.6      // shares of the picture
@@ -141,6 +148,8 @@ struct Clip: Codable, Equatable, Identifiable {
     var blend = Blend.normal
     var transition = Transition()
     @Added var pro = Pro()
+    var sound: SoundWork?
+    var stab: Stab?
 
     static let curvePieces = 24
     func multiplier(_ f: Double) -> Double {
@@ -190,7 +199,7 @@ struct Clip: Codable, Equatable, Identifiable {
 }
 
 enum TextAnim: String, Codable, CaseIterable { case none, fade, pop, rise, typewriter, bounce, slide, zoomOut, spin, wave, flicker }
-struct TextExtra: Codable, Equatable, Fallback { static let fallback = TextExtra(); var second = ""; var glow = 0.0; var tracking = 0.0; var leading = 0.0; var out: TextAnim? }
+struct TextExtra: Codable, Equatable, Fallback { static let fallback = TextExtra(); var second = ""; var glow = 0.0; var tracking = 0.0; var leading = 0.0; var out: TextAnim?; var loop: LoopAnim?; var badge: Badge?; var drawn: Drawn? }
 enum WordStyle: String, Codable, CaseIterable { case none, colour, box, grow, oneByOne }
 
 struct TextStyle: Codable, Equatable {
@@ -220,6 +229,7 @@ struct TextItem: Codable, Equatable, Identifiable {
     var keys: [Key] = []
     var words: [Word] = []
     var isCaption = false
+    var sticker: Bool?
     func pose(at t: Double) -> Pose { Keys.value(keys, rest: pose, at: t) }
     var end: Double { start + duration }
 }
@@ -236,6 +246,7 @@ struct AudioItem: Codable, Equatable, Identifiable {
     var fadeIn = 0.0
     var fadeOut = 0.0
     var beats: [Double] = []      // in source seconds
+    var sound: SoundWork?
     var end: Double { start + duration }
 }
 
@@ -262,6 +273,7 @@ struct Project: Codable, Equatable, Identifiable {
     var texts: [TextItem] = []
     var audios: [AudioItem] = []
     @Added var effects: [FxItem] = []
+    var duck: Double?             // how far music drops while someone speaks, 0...1
 
     struct Placed { var clip: Clip; var start: Double; var into: Transition?; var out: Transition?; var end: Double { start + clip.duration } }
 

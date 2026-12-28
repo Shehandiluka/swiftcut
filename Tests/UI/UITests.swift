@@ -39,6 +39,16 @@ final class UITests: XCTestCase {
         app.tabBars.buttons["Templates"].tap(); sleep(20); shot("19-templates")
         app.buttons["උපන්දින සුබපැතුම්"].firstMatch.tap(); sleep(9); shot("20-template")
     }
+    func testNewTools() {
+        start("-demo", "-sinhala")
+        XCTAssertTrue(app.buttons["export"].waitForExistence(timeout: 60)); sleep(4)
+        tap("Stickers"); sleep(3); shot("30-stickers"); app.buttons["tab-Shapes"].tap(); sleep(2); shot("31-shapes"); app.buttons["tab-Party"].tap(); sleep(1); shot("32-emoji")
+        app.buttons["tab-Sinhala"].tap(); app.buttons["එළකිරි!"].firstMatch.tap(); sleep(3); shot("33-sticker-added"); app.buttons["done"].tap()
+        tap("Track"); sleep(2); shot("34-track"); app.buttons["done"].tap(); app.buttons["back"].tap()
+        tap("Captions"); sleep(2); app.buttons["editCaptions"].tap(); sleep(2); shot("35-caption-list"); app.buttons["captionsDone"].tap(); sleep(1); app.buttons["done"].tap()
+        tap("Canvas"); sleep(1); shot("36-canvas"); app.buttons["done"].tap()
+        tap("Audio"); tap("Auto duck"); sleep(2); shot("37-duck")
+    }
     func testNewProjectEnglish() {
         start("-english", "-nopicker")
         app.buttons["new"].tap(); sleep(2); shot("21-empty"); app.buttons["close"].tap(); sleep(1); shot("22-home-english")

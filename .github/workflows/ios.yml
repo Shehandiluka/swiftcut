@@ -26,7 +26,7 @@ jobs:
         env: { TEST_RUNNER_OUT: /tmp/frames }
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build -resultBundlePath t.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|Executed|EXPORT|BEATS|Fatal|crash" | tee -a out/result.txt
+          xcodebuild test-without-building -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build -resultBundlePath t.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|Executed|EXPORT|BEATS|STAB|TRACK|NOISE|DUCK|Fatal|crash" | tee -a out/result.txt
       - name: Keep the results
         if: always()
         run: |
@@ -39,6 +39,6 @@ jobs:
                       n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
                       if n.endswith(".png"): shutil.copy("shots/" + a["exportedFileName"], "out/" + n)
           PY
-          cp /tmp/frames/*.jpg out/ 2>/dev/null || true
+          cp /tmp/frames/*.jpg out/ 2>/dev/null || true; mkdir -p out/art; cp /tmp/frames/*.png out/art/ 2>/dev/null || true
           cd out && for f in *.png; do [ -f "$f" ] && sips -Z 1100 "$f" >/dev/null; done; echo "RUN ${{ github.run_number }} ${{ github.sha }}" >> result.txt
           git init -q -b ci-out-${{ matrix.mac }} && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Run ${{ github.run_number }}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out-${{ matrix.mac }}

@@ -12,6 +12,7 @@ final class Scene {
         var orient: CGAffineTransform         // how the camera held the video
         var photo: URL?
         var lut: URL?
+        var stab: URL?
         var into: Transition?
         var out: Transition?
         var end: Double { start + length }
@@ -61,7 +62,7 @@ final class Scene {
         for item in texts where t >= item.start - 0.0005 && t < item.end - 0.0005 {
             let local = t - item.start
             guard let img = TextDrawing.image(item, at: local, canvas: size) else { continue }
-            let p = TextDrawing.animated(item.pose(at: local), item.style.anim, out: item.style.extra.out, t: local, length: item.duration)
+            let p = TextDrawing.animated(item.pose(at: local), item.style.anim, out: item.style.extra.out, loop: item.style.extra.loop, t: local, length: item.duration)
             out = Scene.put(TextDrawing.moving(img, item.style, t: local), p, size, fill: false, natural: true).composited(over: out).cropped(to: canvas)
         }
         return out
@@ -69,18 +70,21 @@ final class Scene {
 
     /// The clip's own picture: straightened, cut out, coloured. Its size is unchanged.
     private func picture(_ l: Layer, t: Double, frame: (CMPersistentTrackID) -> CVPixelBuffer?) -> CIImage? {
-        var img: CIImage
+        var img: CIImage, wide = 1.0
         if let u = l.photo { guard let p = Scene.photo(u) else { return nil }; img = p }
         else if let id = l.track, let b = frame(id) {
             img = CIImage(cvPixelBuffer: b)
             // The camera's transform is written for a y-down picture; Core Image is y-up.
-            let h = img.extent.height
+            let h = img.extent.height; wide = img.extent.width
             let flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: h)
             img = img.transformed(by: flip.concatenating(l.orient))
             img = img.transformed(by: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: img.extent.maxY + img.extent.minY))
         } else { return nil }
         let c = l.clip
         img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
+        if let s = c.stab, let u = l.stab, let p = Stabilizer.plan(u, s.strength) {
+            img = Stabilizer.apply(img, p, source: c.sourceStart + c.sourceOffset(at: min(max(0, t - l.start), l.length)), orient: l.orient, naturalWidth: wide)
+        }
         if c.quarterTurns % 4 != 0 {
             img = img.transformed(by: CGAffineTransform(rotationAngle: -CGFloat(c.quarterTurns % 4) * .pi / 2))
             img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))

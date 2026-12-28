@@ -13,6 +13,7 @@ enum TextDrawing {
     static func activeWord(_ item: TextItem, at t: Double) -> Int? { item.words.lastIndex { $0.t <= t + 0.001 } }
 
     static func image(_ item: TextItem, at t: Double, canvas: CGSize) -> CIImage? {
+        if let d = item.style.extra.drawn { return drawn(d, item.style, t: t, width: canvas.width) }
         let words = item.style.words != .none && !item.words.isEmpty
         let active = words ? activeWord(item, at: t) : nil
         var shown = item.text.count
@@ -49,7 +50,7 @@ enum TextDrawing {
         manager.addTextContainer(box); store.addLayoutManager(manager)
         manager.ensureLayout(for: box)
         let used = manager.usedRect(for: box)
-        let pad = size * (0.45 + 0.5 * CGFloat(min(1, max(0, s.extra.glow))))
+        let pad = size * ((s.extra.badge == nil ? 0.45 : s.extra.badge == .burst ? 1.05 : 0.7) + 0.5 * CGFloat(min(1, max(0, s.extra.glow))))
         let out = CGSize(width: ceil(used.width + pad * 2), height: ceil(used.height + pad * 2))
         guard out.width > 1, out.height > 1, out.width < 8000, out.height < 8000 else { return nil }
         let origin = CGPoint(x: pad - used.minX, y: pad - used.minY)
@@ -58,10 +59,11 @@ enum TextDrawing {
         let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = false; format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: out, format: format).image { ctx in
             let g = ctx.cgContext
-            if !s.background.isEmpty {
+            if !s.background.isEmpty, s.extra.badge == nil {
                 UIColor(hex: s.background).setFill()
                 UIBezierPath(roundedRect: CGRect(origin: .zero, size: out).insetBy(dx: pad * 0.25, dy: pad * 0.35), cornerRadius: size * 0.22).fill()
             }
+            if let b = s.extra.badge { badge(b, s, out, size, g) }
             if let r = activeRange, s.words == .box {
                 // Sinhala vowel signs move around their letters, so the layout manager's word box is unreliable: measure the words instead.
                 var line = NSRange()
@@ -102,6 +104,59 @@ enum TextDrawing {
         }.cgImage
     }
 
+    private static func badge(_ b: Badge, _ s: TextStyle, _ out: CGSize, _ size: CGFloat, _ g: CGContext) {
+        let fill = UIColor(hex: s.background.isEmpty ? "FFD84D" : s.background), edge = size * 0.07
+        let r = CGRect(origin: .zero, size: out).insetBy(dx: edge + size * 0.1, dy: edge + size * 0.1), p = UIBezierPath()
+        switch b {
+        case .pill: p.append(UIBezierPath(roundedRect: r.insetBy(dx: 0, dy: size * 0.12), cornerRadius: r.height))
+        case .bubble:
+            let q = CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height - size * 0.28)
+            p.append(UIBezierPath(roundedRect: q, cornerRadius: size * 0.42))
+            p.move(to: CGPoint(x: q.minX + q.width * 0.22, y: q.maxY - 1)); p.addLine(to: CGPoint(x: q.minX + q.width * 0.18, y: r.maxY)); p.addLine(to: CGPoint(x: q.minX + q.width * 0.36, y: q.maxY - 1)); p.close()
+        case .burst:
+            let n = 22; for i in 0..<(n * 2) { let a = CGFloat(i) * .pi / CGFloat(n), k: CGFloat = i % 2 == 0 ? 1 : 0.84, q = CGPoint(x: r.midX + cos(a) * r.width / 2 * k, y: r.midY + sin(a) * r.height / 2 * k); i == 0 ? p.move(to: q) : p.addLine(to: q) }; p.close()
+        case .ribbon:
+            let q = r.insetBy(dx: 0, dy: size * 0.16), n = q.height * 0.32
+            p.move(to: CGPoint(x: q.minX, y: q.minY)); p.addLine(to: CGPoint(x: q.maxX, y: q.minY)); p.addLine(to: CGPoint(x: q.maxX - n, y: q.midY)); p.addLine(to: CGPoint(x: q.maxX, y: q.maxY)); p.addLine(to: CGPoint(x: q.minX, y: q.maxY)); p.addLine(to: CGPoint(x: q.minX + n, y: q.midY)); p.close()
+        case .stamp:
+            fill.setStroke(); let o = UIBezierPath(roundedRect: r, cornerRadius: size * 0.16); o.lineWidth = edge * 1.3; o.stroke()
+            let i = UIBezierPath(roundedRect: r.insetBy(dx: edge * 1.9, dy: edge * 1.9), cornerRadius: size * 0.1); i.lineWidth = edge * 0.45; i.stroke(); return
+        }
+        g.saveGState(); g.setShadow(offset: CGSize(width: 0, height: size * 0.05), blur: size * 0.14, color: UIColor.black.withAlphaComponent(0.35).cgColor); fill.setFill(); p.fill(); g.restoreGState()
+    }
+
+    /// Shapes that draw themselves over the first half second.
+    static func drawn(_ d: Drawn, _ s: TextStyle, t: Double, width: CGFloat) -> CIImage? {
+        let p = min(1, max(0.02, t / 0.55)), e = 1 - pow(1 - p, 3), step = Int(e * 40), key = "d\(d)|\(s)|\(step)|\(Int(width))" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        let u = CGFloat(s.size) / 74 * width * 0.3, box = CGSize(width: u, height: [.underline, .highlight].contains(d) ? u * 0.34 : u), pad = u * 0.16, line = u * 0.075
+        func q(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: pad + x * box.width, y: pad + y * box.height) }
+        let b = UIBezierPath(); var solid = false, thick = line
+        switch d {
+        case .arrow: b.move(to: q(0, 1)); b.addLine(to: q(0.97, 0.03)); b.move(to: q(0.42, 0.02)); b.addLine(to: q(1, 0)); b.addLine(to: q(0.98, 0.58))
+        case .curve: b.move(to: q(0, 0.1)); b.addCurve(to: q(0.86, 0.9), controlPoint1: q(0.75, -0.12), controlPoint2: q(1, 0.35)); b.move(to: q(0.5, 0.72)); b.addLine(to: q(0.84, 0.95)); b.addLine(to: q(1.02, 0.55))
+        case .circle: b.move(to: q(0.72, 0.05)); b.addCurve(to: q(0.02, 0.55), controlPoint1: q(0.35, -0.08), controlPoint2: q(0, 0.18)); b.addCurve(to: q(0.98, 0.5), controlPoint1: q(0.05, 1.15), controlPoint2: q(0.98, 1.08)); b.addCurve(to: q(0.4, 0.06), controlPoint1: q(0.98, 0.12), controlPoint2: q(0.7, -0.02))
+        case .box: b.move(to: q(0, 0)); b.addLine(to: q(1, 0.02)); b.addLine(to: q(0.99, 1)); b.addLine(to: q(0.01, 0.98)); b.close()
+        case .underline: b.move(to: q(0, 0.25)); b.addCurve(to: q(1, 0.18), controlPoint1: q(0.3, 0.02), controlPoint2: q(0.7, 0.05)); b.addCurve(to: q(0.22, 0.72), controlPoint1: q(0.75, 0.35), controlPoint2: q(0.4, 0.45)); b.addCurve(to: q(0.82, 0.8), controlPoint1: q(0.4, 0.6), controlPoint2: q(0.65, 0.62))
+        case .highlight: b.move(to: q(0, 0.5)); b.addLine(to: q(1, 0.46)); thick = box.height * 0.8
+        case .cross: b.move(to: q(0, 0)); b.addLine(to: q(1, 1)); b.move(to: q(1, 0)); b.addLine(to: q(0, 1)); thick = line * 1.4
+        case .check: b.move(to: q(0, 0.55)); b.addLine(to: q(0.36, 0.92)); b.addLine(to: q(1, 0.08)); thick = line * 1.4
+        case .spark: for i in 0..<8 { let a = CGFloat(i) * .pi / 4, c = cos(a), n = sin(a), k: CGFloat = i % 2 == 0 ? 0.5 : 0.36; b.move(to: q(0.5 + c * 0.2, 0.5 + n * 0.2)); b.addLine(to: q(0.5 + c * k, 0.5 + n * k)) }
+        case .heart, .star:
+            var m = Mask(); m.shape = d == .heart ? .heart : .star; m.w = 1; m.h = 1; b.append(UIBezierPath(cgPath: ImageWork.path(m, in: box))); b.apply(CGAffineTransform(translationX: pad, y: pad)); solid = true
+        case .bolt: for (i, v) in [(0.6, 0.0), (0.12, 0.56), (0.45, 0.56), (0.34, 1.0), (0.88, 0.38), (0.54, 0.38)].enumerated() { let z = q(v.0, v.1); i == 0 ? b.move(to: z) : b.addLine(to: z) }; b.close(); solid = true
+        }
+        let out = CGSize(width: box.width + pad * 2, height: box.height + pad * 2), f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = false; f.preferredRange = .standard
+        let img = UIGraphicsImageRenderer(size: out, format: f).image { c in
+            let g = c.cgContext; if s.shadow { g.setShadow(offset: CGSize(width: 0, height: line * 0.4), blur: line, color: UIColor.black.withAlphaComponent(0.45).cgColor) }
+            let ink = UIColor(hex: s.color).withAlphaComponent(d == .highlight ? 0.45 : 1)
+            if solid { g.translateBy(x: out.width / 2, y: out.height / 2); let z = CGFloat(e < 1 ? e * (1 + 0.25 * sin(e * .pi)) : 1); g.scaleBy(x: max(0.02, z), y: max(0.02, z)); g.translateBy(x: -out.width / 2, y: -out.height / 2); ink.setFill(); b.fill(); return }
+            let l = CAShapeLayer(); l.path = b.cgPath; l.strokeColor = ink.cgColor; l.fillColor = nil; l.lineWidth = thick; l.lineCap = d == .highlight ? .butt : .round; l.lineJoin = .round; l.strokeEnd = CGFloat(e); l.render(in: g)
+        }
+        guard let cg = img.cgImage else { return nil }
+        let r = CIImage(cgImage: cg); cache.setObject(r, forKey: key); return r
+    }
+
     static func range(ofWord n: Int, in text: String) -> NSRange? {
         var i = 0
         for part in text.split(whereSeparator: { $0 == " " || $0 == "\n" }) {
@@ -122,7 +177,7 @@ enum TextDrawing {
         return o.cropped(to: e.insetBy(dx: 0, dy: -e.height * 0.08))
     }
     /// How the entrance animation changes the pose at `t`.
-    static func animated(_ p: Pose, _ a: TextAnim, out: TextAnim? = nil, t: Double, length: Double) -> Pose {
+    static func animated(_ p: Pose, _ a: TextAnim, out: TextAnim? = nil, loop: LoopAnim? = nil, t: Double, length: Double) -> Pose {
         var q = p
         let into = min(1, max(0, t / 0.3)), ease = 1 - pow(1 - into, 3)
         let leave = min(1, max(0, (length - t) / 0.2))
@@ -150,6 +205,14 @@ enum TextDrawing {
             case .spin: q.rotation += (1 - z) * 120; q.scale *= max(0.05, z); q.opacity *= k
             default: q.opacity *= k
             }
+        }
+        switch loop {
+        case .beat: q.scale *= 1 + 0.12 * exp(-5 * (t * 1.8).truncatingRemainder(dividingBy: 1))
+        case .wiggle: q.rotation += 7 * sin(t * 8)
+        case .float: q.y += 0.012 * sin(t * 2.6)
+        case .shake: let k = (t * 14).rounded(.down); q.x += (ImageWork.noise(k) - 0.5) * 0.014; q.y += (ImageWork.noise(k + 7) - 0.5) * 0.01
+        case .spin: q.rotation += 70 * t
+        case nil: break
         }
         return q
     }

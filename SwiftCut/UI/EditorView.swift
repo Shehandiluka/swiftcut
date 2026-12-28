@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum Panel: String, Identifiable { case speed, volume, look, adjust, fx, cutout, blend, place, transition, canvas, words, style, captions, music, sfx, fade, mask, chroma; var id: String { rawValue } }
+enum Panel: String, Identifiable { case speed, volume, look, adjust, fx, cutout, blend, place, transition, canvas, words, style, captions, music, sfx, fade, mask, chroma, stickers, track, stab, voice; var id: String { rawValue } }
 /// What a new project should do as soon as its first clips are in.
 enum Intent: String { case captions, cutout, silence, none }
 
@@ -19,6 +19,9 @@ struct EditorView: View {
     @State private var importing: Int?
     @State private var exporting = false
     @State private var full = false
+    @State private var listing = false
+    @State private var target = CGRect(x: 0.35, y: 0.38, width: 0.3, height: 0.18)
+    @State private var follow = true
     @State private var intent: Intent
     private let fresh: Bool
     enum Picking { case clips, overlay, replace }
@@ -29,13 +32,13 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             top
-            Preview(editPanel: { open(.words) }, masking: panel == .mask).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 6)
+            Preview(editPanel: { open(.words) }, masking: panel == .mask, target: panel == .track ? $target : nil).frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 6)
             if !e.typing { Transport(full: { full = true }) }
             if e.typing { EmptyView() } else if e.project.isEmpty { empty } else {
                 TimelineArea(add: { ask(.clips) }, music: { open(.music) }, text: { addText() }).frame(height: panel == nil ? 232 : 118)
             }
             ZStack {
-                if let p = panel, fits(p) { PanelView(panel: p) { close() }.transition(.move(edge: .bottom).combined(with: .opacity)) } else { tools.transition(.opacity) }
+                if let p = panel, fits(p) { PanelView(panel: p, target: target, follow: $follow, list: { listing = true }) { close() }.transition(.move(edge: .bottom).combined(with: .opacity)) } else { tools.transition(.opacity) }
             }.background(Theme.surface.ignoresSafeArea(edges: .bottom))
         }
         .background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text).environmentObject(e)
@@ -48,11 +51,12 @@ struct EditorView: View {
         }
         .photosPicker(isPresented: $showPicker, selection: $picked, maxSelectionCount: picking == .clips ? 60 : 1, selectionBehavior: .ordered, matching: .any(of: [.videos, .images]))
         .onChange(of: picked) { _, items in if !items.isEmpty { load(items) } }
+        .sheet(isPresented: $listing) { CaptionList().environmentObject(e) }
         .sheet(isPresented: $exporting) { ExportView(project: e.project) }
         .fullScreenCover(isPresented: $full) { FullPreview().environmentObject(e) }
         .overlay {
             if let n = importing { Busy(text: L("Import වෙනවා \(n + 1)/\(picked.count)", "Importing \(n + 1) of \(picked.count)"), value: Double(n) / Double(max(1, picked.count))) }
-            else if let b = e.busy { Busy(text: b, value: e.busyValue) }
+            else if let b = e.busy { Busy(text: b, value: e.busyValue) { e.cancelWork() } }
         }
         .overlay(alignment: .top) { if let n = e.note { Text(n).font(.system(size: 13, weight: .medium)).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 11).background(.ultraThinMaterial, in: Capsule()).padding(.top, 54).padding(.horizontal, 20).transition(.move(edge: .top).combined(with: .opacity)).task(id: n) { try? await Task.sleep(nanoseconds: 3_200_000_000); withAnimation { e.note = nil } } } }
         .errorAlert($e.problem)
@@ -61,6 +65,7 @@ struct EditorView: View {
     }
     private func ask(_ p: Picking) { e.pause(); picking = p; picked = []; showPicker = true }
     private func open(_ p: Panel) { Haptic.select(); e.settle(); panel = p }
+    private func aim() { let t = e.clock.t; if let s = e.text.map({ ($0.start, $0.end) }) ?? e.clip.map({ ($0.start, $0.start + $0.duration) }), t < s.0 || t > s.1 - 0.05 { e.seek(s.0 + 0.05) }; open(.track) }
     private func close() { e.settle(); panel = nil; if case .joint = e.pick { e.pick = .none } }
     private func addText() { e.addText(L("ඔයාගේ text එක", "Your text"), style: Captions.styles.first { $0.id == "Clean" }!.style); if let t = e.text { e.seek(t.start + 0.6) }; open(.words) }
 
@@ -105,7 +110,10 @@ struct EditorView: View {
 
     private func fits(_ p: Panel) -> Bool {
         switch p {
-        case .canvas, .captions, .music, .sfx, .fx: return true
+        case .canvas, .captions, .music, .sfx, .fx, .stickers: return true
+        case .track: if case .overlay = e.pick { return true }; return e.text != nil
+        case .stab: return e.clip?.media.kind == .video
+        case .voice: return e.audio != nil || e.clip?.media.hasAudio == true
         case .transition: if case .joint = e.pick { return true }; return false
         case .words, .style: return e.text != nil
         case .fade: return e.audio != nil
@@ -132,13 +140,16 @@ struct EditorView: View {
                     switch e.pick {
                     case .clip, .overlay: clipTools
                     case .text:
-                        tool("Edit", "keyboard") { open(.words) }
+                        if e.text?.isCaption == true { tool("All captions", "list.bullet.rectangle") { listing = true } }
+                        if e.text?.style.extra.drawn == nil { tool("Edit", "keyboard") { open(.words) } }
                         tool("Style", "textformat.size") { open(.style) }
+                        tool("Track", "viewfinder") { aim() }
                         tool("Position", "arrow.up.and.down.and.arrow.left.and.right") { open(.place) }
                         common
                     case .audio:
                         tool("Volume", "speaker.wave.2") { open(.volume) }
                         tool("Fade", "chart.line.uptrend.xyaxis") { open(.fade) }
+                        tool("Voice", "waveform.and.mic") { open(.voice) }
                         tool("Beats", "metronome") { Task { await e.findBeats(); if let n = e.audio?.beats.count { e.note = L("Beats \(n)ක් හම්බුණා", "Found \(n) beats") } } }
                         if e.audio?.beats.isEmpty == false { tool("Sync cuts", "waveform.path.ecg") { e.cutToBeats() } }
                         common
@@ -150,6 +161,7 @@ struct EditorView: View {
                             tool("Music", "music.note") { open(.music) }
                             tool("Sound FX", "waveform.badge.plus") { open(.sfx) }
                             tool(mic.on ? "Stop" : "Voice-over", mic.on ? "stop.circle.fill" : "mic", hot: mic.on) { Task { mic.on ? await mic.stop(e) : await mic.start(e) } }
+                            if !e.project.audios.isEmpty { tool("Auto duck", "arrow.down.right.and.arrow.up.left", lit: e.project.duck != nil) { e.toggleDuck() } }
                         } else if group == .text {
                             tool("Add text", "plus.square.dashed") { addText() }
                             tool("Auto captions", "captions.bubble") { open(.captions) }
@@ -157,6 +169,7 @@ struct EditorView: View {
                             tool("Edit", "scissors") { let t = e.clock.t; if let c = e.project.layout.last(where: { t >= $0.start - 0.01 }) { e.pick = .clip(c.clip.id) } }
                             tool("Audio", "music.note") { group = .audio }
                             tool("Text", "textformat") { group = .text }
+                            tool("Stickers", "face.smiling") { open(.stickers) }
                             tool("Captions", "captions.bubble") { open(.captions) }
                             tool("Overlay", "square.on.square") { ask(.overlay) }
                             tool("Effects", "sparkles") { open(.fx) }
@@ -174,11 +187,14 @@ struct EditorView: View {
         let video = e.clip?.media.kind == .video, sound = e.clip?.media.hasAudio == true
         tool("Split", "square.split.2x1") { e.split() }
         if video { tool("Speed", "gauge.with.needle") { open(.speed) } }
-        if sound { tool("Volume", "speaker.wave.2") { open(.volume) } }
+        if sound { tool("Volume", "speaker.wave.2") { open(.volume) }; tool("Voice", "waveform.and.mic") { open(.voice) } }
         tool("Delete", "trash") { e.remove() }
         tool("Filters", "camera.filters") { open(.look) }
         tool("Adjust", "slider.horizontal.3") { open(.adjust) }
         tool("Cutout", "person.crop.rectangle") { open(.cutout) }
+        if video { tool("Stabilize", "hand.raised.slash") { open(.stab) } }
+        tool("Reframe", "person.crop.rectangle.stack") { e.reframe(all: false) }
+        if case .overlay = e.pick { tool("Track", "viewfinder") { aim() } }
         tool("Mask", "circle.dashed.inset.filled") { open(.mask) }
         tool("Chroma", "eyedropper") { open(.chroma) }
         tool("Position", "arrow.up.and.down.and.arrow.left.and.right") { open(.place) }
@@ -196,10 +212,10 @@ struct EditorView: View {
         tool("Copy", "plus.square.on.square") { e.duplicate() }
         tool("Delete", "trash") { e.remove() }
     }
-    private func tool(_ name: String, _ icon: String, hot: Bool = false, _ act: @escaping () -> Void) -> some View {
+    private func tool(_ name: String, _ icon: String, hot: Bool = false, lit: Bool = false, _ act: @escaping () -> Void) -> some View {
         Button { Haptic.select(); act() } label: {
             VStack(spacing: 7) { Image(systemName: icon).font(.system(size: 19, weight: .regular)).frame(height: 22); Text(name).font(.system(size: 10.5, weight: .medium)).lineLimit(1).fixedSize() }
-                .foregroundStyle(hot ? Color.red : Theme.text.opacity(0.92)).frame(minWidth: 62, minHeight: 62).padding(.horizontal, 2).contentShape(Rectangle())
+                .foregroundStyle(hot ? Color.red : lit ? Theme.accent : Theme.text.opacity(0.92)).frame(minWidth: 62, minHeight: 62).padding(.horizontal, 2).contentShape(Rectangle())
         }.buttonStyle(Press())
     }
 }
@@ -269,7 +285,7 @@ private struct Screen: UIViewRepresentable {
 
 private struct Preview: View {
     @EnvironmentObject var e: Editor
-    let editPanel: () -> Void, masking: Bool
+    let editPanel: () -> Void, masking: Bool, target: Binding<CGRect>?
     @State private var from: Pose?
     @State private var move = CGSize.zero
     @State private var zoom = 1.0
@@ -280,11 +296,11 @@ private struct Preview: View {
             ZStack {
                 Color.black
                 Screen(player: e.player)
-                if masking { MaskHandles(clock: e.clock, size: size) } else { Outline(clock: e.clock, size: size) }
+                if let target { TargetBox(box: target, size: size) } else if masking { MaskHandles(clock: e.clock, size: size) } else { Outline(clock: e.clock, size: size) }
             }
             .frame(width: size.width, height: size.height).clipped().contentShape(Rectangle())
             .onTapGesture(count: 2) { p in if hit(p, size) != .none { e.pick = hit(p, size); if e.text != nil { editPanel() } } }
-            .onTapGesture { p in if masking { return }; e.pause(); e.pick = hit(p, size) }
+            .onTapGesture { p in if masking || target != nil { return }; e.pause(); e.pick = hit(p, size) }
             .gesture(drag(size).simultaneously(with: MagnifyGesture().onChanged { zoom = $0.magnification; apply(size) }.onEnded { _ in finish() })
                 .simultaneously(with: RotateGesture().onChanged { turn = $0.rotation.degrees; apply(size) }.onEnded { _ in finish() }))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -293,7 +309,7 @@ private struct Preview: View {
     }
     private func drag(_ size: CGSize) -> some Gesture { DragGesture(minimumDistance: 4).onChanged { move = $0.translation; apply(size) }.onEnded { _ in finish() } }
     private func apply(_ size: CGSize) {
-        if masking { return }
+        if masking || target != nil { return }
         guard let p = from ?? e.pose else { return }
         if from == nil { from = p; e.pause() }
         var q = p
@@ -382,4 +398,27 @@ private struct MaskHandles: View {
         e.liveClip { c in c.pro.mask.x = m.x + dx; c.pro.mask.y = m.y + dy; c.pro.mask.w = min(4, max(0.03, m.w * z)); c.pro.mask.h = min(4, max(0.03, m.h * z)); c.pro.mask.rotation = m.rotation + r }
     }
     private func finish() { from = nil; move = .zero; zoom = 1; turn = 0; e.settle() }
+}
+
+/// The box around the thing to follow: drag it onto the thing, pull its corner to fit.
+private struct TargetBox: View {
+    @Binding var box: CGRect
+    let size: CGSize
+    @State private var from: CGRect?
+    var body: some View {
+        let r = CGRect(x: box.minX * size.width, y: box.minY * size.height, width: box.width * size.width, height: box.height * size.height)
+        ZStack(alignment: .topLeading) {
+            Path { p in p.addRect(CGRect(origin: .zero, size: size)); p.addRoundedRect(in: r, cornerSize: CGSize(width: 6, height: 6)) }.fill(.black.opacity(0.45), style: FillStyle(eoFill: true)).allowsHitTesting(false)
+            RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.accent, lineWidth: 2).background(Color.white.opacity(0.001)).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+                .gesture(DragGesture().onChanged { v in
+                    let b = from ?? box; if from == nil { from = box }
+                    box.origin = CGPoint(x: min(1 - b.width, max(0, b.minX + v.translation.width / size.width)), y: min(1 - b.height, max(0, b.minY + v.translation.height / size.height)))
+                }.onEnded { _ in from = nil; Haptic.snap() })
+            Circle().fill(Theme.accent).frame(width: 18, height: 18).padding(12).contentShape(Rectangle()).offset(x: r.maxX - 21, y: r.maxY - 21)
+                .gesture(DragGesture(coordinateSpace: .global).onChanged { v in
+                    let b = from ?? box; if from == nil { from = box }
+                    box.size = CGSize(width: min(1 - b.minX, max(0.06, b.width + v.translation.width / size.width)), height: min(1 - b.minY, max(0.04, b.height + v.translation.height / size.height)))
+                }.onEnded { _ in from = nil })
+        }.frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
 }

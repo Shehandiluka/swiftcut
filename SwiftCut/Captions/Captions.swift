@@ -24,7 +24,7 @@ enum Captions {
     static func make(_ p: Project, language: Language, style: TextStyle, perLine: Int, voiceOnly: Bool, progress: @escaping (Double) -> Void) async throws -> [TextItem] {
         let file = try await Exporter.sound(p, voiceOnly: voiceOnly)
         defer { try? FileManager.default.removeItem(at: file) }
-        let x = try await Listen.samples(file)
+        let x = polish(try await Listen.samples(file)), levels = Listen.levels(x, step: 160)
         let chunks = group(Listen.speech(x))
         guard !chunks.isEmpty else { throw Failure.noSpeech }
         var words: [Word] = []
@@ -32,15 +32,42 @@ enum Captions {
             progress(Double(i) / Double(chunks.count))
             let a = max(0, Int(c.first!.start * Listen.rate)), b = min(x.count, Int(c.last!.end * Listen.rate))
             guard b > a else { continue }
-            let text = try await Speech.transcribe(Listen.wav(x[a..<b]), language: language)
-            words += align(text, to: c)
+            let from = Double(a) / Listen.rate, len = Double(b - a) / Listen.rate
+            for piece in try await Speech.transcribe(Listen.wav(x[a..<b]), language: language, length: len) {
+                // With times from the service each phrase is laid only over its own stretch of speech.
+                let own = piece.span.map { s in c.compactMap { v -> Listen.Span? in let l = max(v.start, from + s.start - 0.15), h = min(v.end, from + s.end + 0.15); return h - l > 0.08 ? .init(start: l, end: h) : nil } } ?? c
+                words += snap(align(Fixes.apply(piece.text), to: own.isEmpty ? c : own), levels)
+            }
         }
         guard !words.isEmpty else { throw Failure.noSpeech }
+        words.sort { $0.t < $1.t }
         return lines(words, style: style, perLine: perLine)
     }
 
-    /// Packs speech into pieces of up to 24 seconds, cutting only in pauses (or, in an endless monologue, every 24 seconds).
-    static func group(_ spans: [Listen.Span], limit: Double = 24) -> [[Listen.Span]] {
+    /// Takes rumble off and brings a quiet voice up, which is most of what a speech service needs.
+    static func polish(_ x: [Float]) -> [Float] {
+        var o = x, last: Float = 0, prev: Float = 0
+        for i in x.indices { let v = x[i]; last = 0.969 * (last + v - prev); prev = v; o[i] = last }
+        let loud = stride(from: 0, to: o.count, by: 7).map { abs(o[$0]) }.sorted(), top = loud.isEmpty ? 0 : loud[loud.count * 995 / 1000]
+        guard top > 0.0005 else { return o }
+        let g = min(12, 0.6 / top); return o.map { max(-1, min(1, $0 * g)) }
+    }
+    /// Moves the border between two words to the quietest moment nearby; `levels` has 100 values a second.
+    static func snap(_ w: [Word], _ levels: [Float]) -> [Word] {
+        var o = w
+        for i in o.indices.dropFirst() {
+            let gap = o[i].t - (o[i - 1].t + o[i - 1].d); guard gap < 0.06 else { continue }
+            let c = Int(o[i].t * 100), r = Int(min(0.14, min(o[i - 1].d, o[i].d) * 0.45) * 100)
+            let a = max(0, c - r), b = min(levels.count - 1, c + r); guard r > 1, a < b else { continue }
+            let at = (a...b).min { levels[$0] * (1 + 0.02 * Float(abs($0 - c))) < levels[$1] * (1 + 0.02 * Float(abs($1 - c))) }!
+            let t = Double(at) / 100, end = o[i].t + o[i].d
+            o[i - 1].d = max(0.05, t - o[i - 1].t); o[i].t = t; o[i].d = max(0.05, end - t)
+        }
+        return o
+    }
+
+    /// Packs speech into pieces of up to 16 seconds, cutting only in pauses (or, in an endless monologue, every 16 seconds).
+    static func group(_ spans: [Listen.Span], limit: Double = 16) -> [[Listen.Span]] {
         var out: [[Listen.Span]] = []
         for s in spans {
             var s = s
@@ -117,10 +144,41 @@ enum Captions {
     }()
 }
 
+/// Corrections the user has made. A word fixed once is fixed in every later transcription.
+enum Fixes {
+    static let key = "captionFixes"
+    static var all: [String: String] { get { UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:] } set { UserDefaults.standard.set(newValue, forKey: key) } }
+    static func bare(_ s: String) -> String { s.trimmingCharacters(in: .punctuationCharacters) }
+    static func learn(_ a: String, _ b: String) {
+        let x = bare(a), y = bare(b); guard !x.isEmpty, !y.isEmpty, x != y, x.count < 60, y.count < 60 else { return }
+        var d = all; for (k, v) in d where v == x { d[k] = y }; d[y] = nil; d[x] = y; if d.count > 500 { d.remove(at: d.startIndex) }; all = d
+    }
+    static func apply(_ s: String) -> String { let d = all; return d.isEmpty ? s : s.split(separator: " ", omittingEmptySubsequences: false).map { replace(String($0), d) }.joined(separator: " ") }
+    static func replace(_ w: String, _ d: [String: String]) -> String { let b = bare(w); guard !b.isEmpty, let n = d[b], let r = w.range(of: b) else { return w }; return w.replacingCharacters(in: r, with: n) }
+    /// The one word that changed between two versions of a line, if only one did.
+    static func change(_ a: String, _ b: String) -> (String, String)? {
+        let x = a.split(whereSeparator: \.isWhitespace).map(String.init), y = b.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard x.count == y.count else { return nil }
+        let d = zip(x, y).filter { bare($0) != bare($1) }; return d.count == 1 ? (bare(d[0].0), bare(d[0].1)) : nil
+    }
+}
+
 enum Speech {
-    static func transcribe(_ wav: Data, language: Captions.Language) async throws -> String {
-        if let key = Secret.read(), !key.isEmpty { return try await gemini(wav, language, key) }
-        return try await server(wav, language)
+    struct Piece { var text: String; var span: Listen.Span? }
+    static func transcribe(_ wav: Data, language: Captions.Language, length: Double) async throws -> [Piece] {
+        if let key = Secret.read(), !key.isEmpty { return pieces(try await gemini(wav, language, key), length: length) }
+        return [Piece(text: try await server(wav, language))]
+    }
+
+    /// Reads the timed answer; anything that doesn't add up is used as plain text instead.
+    static func pieces(_ s: String, length: Double) -> [Piece] {
+        guard let a = s.firstIndex(of: "["), let b = s.lastIndex(of: "]"), a < b, let j = (try? JSONSerialization.jsonObject(with: Data(s[a...b].utf8))) as? [[String: Any]] else { return [Piece(text: s)] }
+        var out: [Piece] = [], last = 0.0, good = true
+        for x in j {
+            guard let t = x["text"] as? String else { continue }
+            if let f = (x["start"] as? NSNumber)?.doubleValue, let e = (x["end"] as? NSNumber)?.doubleValue, e > f, f >= last - 0.3, e <= length + 0.8 { out.append(Piece(text: t, span: .init(start: f, end: e))); last = e } else { good = false; out.append(Piece(text: t)) }
+        }
+        return good ? out : [Piece(text: out.map(\.text).joined(separator: " "))]
     }
 
     /// Swift Labs' own speech service, the one Swift Akuru uses. No key is stored in the app.
@@ -133,9 +191,10 @@ enum Speech {
     }
 
     private static func gemini(_ wav: Data, _ lang: Captions.Language, _ key: String) async throws -> String {
-        let ask = "Transcribe this recording word for word. The speaker mostly uses \(lang.english); write \(lang.english) words in \(lang.english) script and keep English words that are said in English in Latin letters. Return only the spoken words with normal punctuation, no timestamps, no notes. If nobody speaks, return nothing."
+        let known = Set(Fixes.all.values).sorted().prefix(80), names = known.isEmpty ? "" : " These spellings are correct when you hear them: " + known.joined(separator: ", ") + "."
+        let ask = "Transcribe this recording word for word. The speaker mostly uses \(lang.english); write \(lang.english) words in \(lang.english) script and keep English words that are said in English in Latin letters. Return a JSON array with one item for each phrase of at most eight words: {\"start\": seconds, \"end\": seconds, \"text\": \"the words with normal punctuation\"}, timed to a tenth of a second from the start of the recording. If nobody speaks, return [].\(names)"
         let j = try await post(URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent")!, ["x-goog-api-key": key],
-                               ["contents": [["role": "user", "parts": [["inline_data": ["mime_type": "audio/wav", "data": wav.base64EncodedString()]], ["text": ask]]]], "generationConfig": ["temperature": 0]])
+                               ["contents": [["role": "user", "parts": [["inline_data": ["mime_type": "audio/wav", "data": wav.base64EncodedString()]], ["text": ask]]]], "generationConfig": ["temperature": 0, "responseMimeType": "application/json"]])
         let c = (j["candidates"] as? [[String: Any]])?.first?["content"] as? [String: Any]
         return ((c?["parts"] as? [[String: Any]]) ?? []).compactMap { $0["text"] as? String }.joined()
     }

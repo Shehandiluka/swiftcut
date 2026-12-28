@@ -6,7 +6,9 @@ import UniformTypeIdentifiers
 /// The options for one tool. They replace the toolbar, so the picture stays in view while they change it.
 struct PanelView: View {
     @EnvironmentObject var e: Editor
-    let panel: Panel, close: () -> Void
+    let panel: Panel, target: CGRect
+    @Binding var follow: Bool
+    let list: () -> Void, close: () -> Void
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -19,15 +21,17 @@ struct PanelView: View {
     }
     private var height: CGFloat {
         switch panel {
-        case .look, .fx, .transition, .style, .captions, .music, .sfx, .adjust, .speed, .words: return 296
-        case .cutout, .volume, .fade, .canvas: return 190
+        case .look, .fx, .transition, .style, .captions, .music, .sfx, .adjust, .speed, .words, .stickers: return 296
+        case .stab, .track: return 176
+        case .cutout, .volume, .fade: return 190
+        case .canvas: return 236
         default: return 226
         }
     }
     private var title: String {
         switch panel {
         case .speed: return "Speed"; case .volume: return "Volume"; case .look: return "Filters"; case .adjust: return "Adjust"; case .fx: return "Effects"; case .cutout: return "Cutout"; case .blend: return "Blend"; case .place: return "Position"
-        case .transition: return "Transition"; case .canvas: return "Canvas"; case .words: return "Edit text"; case .style: return "Text style"; case .captions: return "Auto captions"; case .music: return "Music"; case .sfx: return "Sound FX"; case .fade: return "Fade"; case .mask: return "Mask"; case .chroma: return "Chroma key"
+        case .transition: return "Transition"; case .canvas: return "Canvas"; case .words: return "Edit text"; case .style: return "Text style"; case .captions: return "Auto captions"; case .music: return "Music"; case .sfx: return "Sound FX"; case .fade: return "Fade"; case .mask: return "Mask"; case .chroma: return "Chroma key"; case .stickers: return "Stickers"; case .track: return "Track"; case .stab: return "Stabilize"; case .voice: return "Voice"
         }
     }
     @ViewBuilder private var content: some View {
@@ -53,7 +57,11 @@ struct PanelView: View {
         case .canvas: CanvasPanel()
         case .words: WordsPanel()
         case .style: StylePanel()
-        case .captions: CaptionPanel(close: close)
+        case .captions: CaptionPanel(list: list, close: close)
+        case .stickers: StickerPanel()
+        case .track: TrackPanel(target: target, follow: $follow, close: close)
+        case .stab: StabPanel()
+        case .voice: VoicePanel()
         case .music: MusicPanel(close: close)
         case .sfx: SfxPanel(close: close)
         }
@@ -562,6 +570,7 @@ private struct CanvasPanel: View {
                     }.buttonStyle(Press())
                 }
             }.padding(.horizontal, 18)
+            if !e.project.clips.isEmpty { Button { e.reframe(all: true) } label: { Label(L("මනුස්සයා මැදට ගන්න (Auto reframe)", "Auto reframe all clips"), systemImage: "person.crop.rectangle.stack").font(.system(size: 13, weight: .medium)).frame(maxWidth: .infinity, minHeight: 40).background(Theme.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous)) }.buttonStyle(Press()).padding(.horizontal, 18) }
             HStack(spacing: 0) {
                 Button { Haptic.select(); e.edit { $0.background = $0.background == "blur" ? "000000" : "blur" } } label: { Text("Blur").font(.system(size: 13, weight: .medium)).padding(.horizontal, 14).frame(height: 32).foregroundStyle(e.project.background == "blur" ? Theme.ink : Theme.text).background(e.project.background == "blur" ? Color.white : Theme.raised, in: Capsule()) }.padding(.leading, 18)
                 Swatches(now: e.project.background == "blur" ? "-" : e.project.background, none: false) { c in e.edit { $0.background = c } }
@@ -645,6 +654,7 @@ private struct StylePanel: View {
                             let on = out ? (t.style.extra.out ?? .none) == a : t.style.anim == a
                             Swatch(name: a.name, on: on, act: { e.liveText { if out { $0.style.extra.out = a == .none ? nil : a } else { $0.style.anim = a } }; e.settle(); e.seek(out ? max(t.start, t.end - 0.8) : t.start); e.play() }, size: CGSize(width: 92, height: 52)) { TextPreview(style: sample(a), text: "අකුරු", id: "an\(out)") }
                         } }.padding(.horizontal, 18) }.frame(height: 76)
+                        if !out { Strip([nil] + LoopAnim.allCases.map(Optional.some), now: .some(t.style.extra.loop), name: { $0.map { $0.rawValue.prefix(1).uppercased() + $0.rawValue.dropFirst() } ?? "No loop" }) { v in e.liveText { $0.style.extra.loop = v }; e.settle(); e.seek(t.start); e.play() } }
                         if !t.words.isEmpty { Strip(WordStyle.allCases, now: t.style.words, name: \.name) { v in e.liveText { $0.style.words = v }; e.settle() } }
                     }
                     if t.isCaption { Button("Apply to all captions") { e.edit { p in for i in p.texts.indices where p.texts[i].isCaption { p.texts[i].style = t.style; p.texts[i].pose = t.pose } }; e.note = L("Captions ඔක්කොටම දැම්මා", "Applied to every caption") }.font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent).frame(height: 36) }
@@ -661,7 +671,7 @@ private struct StylePanel: View {
 
 private struct CaptionPanel: View {
     @EnvironmentObject var e: Editor
-    let close: () -> Void
+    let list: () -> Void, close: () -> Void
     @AppStorage("captionLanguage") private var lang = Captions.Language.si
     @AppStorage("captionPreset") private var preset = "Focus"
     @AppStorage("captionWords") private var perLine = 3
@@ -685,7 +695,10 @@ private struct CaptionPanel: View {
                     PresetStrip(now: style) { s in preset = Captions.styles.first { $0.style == s }?.id ?? "Focus" }
                     VStack(spacing: 8) {
                         if e.project.audios.contains(where: { $0.name != Voice.name }) { Toggle(L("සින්දු ignore කරන්න", "Ignore music"), isOn: $voiceOnly).font(.system(size: 13)).foregroundStyle(Theme.quiet).tint(Theme.accent).onAppear { voiceOnly = true } }
-                        Button(L("Captions හදන්න", "Generate captions")) { make() }.buttonStyle(BigButton()).accessibilityIdentifier("makeCaptions")
+                        HStack(spacing: 8) {
+                            if e.project.texts.contains(where: \.isCaption) { Button("Edit all") { list() }.buttonStyle(BigButton(fill: Theme.raised, ink: Theme.text)).accessibilityIdentifier("editCaptions") }
+                            Button(L("Captions හදන්න", "Generate captions")) { make() }.buttonStyle(BigButton()).accessibilityIdentifier("makeCaptions")
+                        }
                         Text(L("සද්දය විතරක් AI සේවාවකට යනවා. වීඩියෝ එක යන්නේ නැහැ.", "Only the sound is sent to an AI service, never the video.")).font(.system(size: 11)).foregroundStyle(Theme.quiet)
                     }.padding(.horizontal, 18)
                 }
@@ -700,7 +713,7 @@ private struct CaptionPanel: View {
             defer { job = nil }
             do { let t = try await Captions.make(p, language: lang, style: st, perLine: perLine, voiceOnly: voiceOnly) { v in Task { @MainActor in done = v } }
                 guard !Task.isCancelled else { return }
-                e.setCaptions(t); close(); e.note = L("Captions \(t.count)ක් හැදුවා. වැරදි වචන තියෙනවා නම් tap කරලා හදන්න.", "Made \(t.count) captions. Tap one to correct it.") } catch is CancellationError {} catch { e.problem = error.localizedDescription }
+                e.setCaptions(t); close(); e.note = L("Captions \(t.count)ක් හැදුවා. වැරදි වචන තියෙනවද බලන්න.", "Made \(t.count) captions. Check them for wrong words."); list() } catch is CancellationError {} catch { e.problem = error.localizedDescription }
         }
     }
 }

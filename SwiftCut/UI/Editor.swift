@@ -82,9 +82,9 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     // MARK: preview
     /// What the media tracks depend on. When only looks change, the picture alone is redrawn, which is instant.
     private func key(_ p: Project) -> String {
-        func k(_ c: Clip) -> String { "\(c.id)\(c.start)|\(c.sourceStart)|\(c.sourceDuration)|\(c.speed)|\(c.curve)|\(c.volume)|\(c.transition)" }
-        let a = p.audios.map { "\($0.id)\($0.start)|\($0.sourceStart)|\($0.duration)|\($0.volume)|\($0.fadeIn)|\($0.fadeOut)" }
-        return (p.clips.map(k) + ["#"] + p.overlays.map(k) + a + ["\(p.duration)"]).joined(separator: ";")
+        func k(_ c: Clip) -> String { "\(c.id)\(c.start)|\(c.sourceStart)|\(c.sourceDuration)|\(c.speed)|\(c.curve)|\(c.volume)|\(c.transition)|\(c.sound?.file ?? "")" }
+        let a = p.audios.map { "\($0.id)\($0.start)|\($0.sourceStart)|\($0.duration)|\($0.volume)|\($0.fadeIn)|\($0.fadeOut)|\($0.sound?.file ?? "")" }
+        return (p.clips.map(k) + ["#"] + p.overlays.map(k) + a + ["\(p.duration)|\(p.duck ?? -1)"]).joined(separator: ";")
     }
     private func refresh() {
         let p = project, k = key(p)
@@ -307,7 +307,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
             let img = try await g.image(at: Builder.time(c.sourceStart + c.sourceOffset(at: l))).image
             let u = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             try UIImage(cgImage: img).jpegData(compressionQuality: 0.95)?.write(to: u); defer { try? FileManager.default.removeItem(at: u) }
-            var f = c; f.id = UUID(); f.media = try Store.importImage(u, into: project.id); f.sourceStart = 0; f.sourceDuration = 3; f.speed = 1; f.curve = []; f.pose = c.pose(at: l); f.keys = []
+            var f = c; f.id = UUID(); f.media = try Store.importImage(u, into: project.id); f.sourceStart = 0; f.sourceDuration = 3; f.speed = 1; f.curve = []; f.pose = c.pose(at: l); f.keys = []; f.stab = nil; f.sound = nil
             edit { p in
                 func put(_ list: inout [Clip], over: Bool) {
                     guard let i = list.firstIndex(where: { $0.id == c.id }) else { return }
@@ -329,17 +329,117 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
             let name = UUID().uuidString + ".mov", from = Store.url(project.id, c.media.file), to = Store.url(project.id, name)
             try await Task.detached(priority: .userInitiated) { try await Reverser.run(from, to, start: c.sourceStart, length: c.sourceDuration) { v in Task { @MainActor [weak self] in if self?.busy != nil { self?.busyValue = v } } } }.value
             var m = c.media; m.file = name; m.duration = c.sourceDuration; m.hasAudio = false
-            edit { Editor.change(c.id, in: &$0) { $0.media = m; $0.sourceStart = 0; $0.curve = $0.curve.reversed() } }
+            edit { Editor.change(c.id, in: &$0) { $0.media = m; $0.sourceStart = 0; $0.curve = $0.curve.reversed(); $0.stab = nil; $0.sound = nil } }
         } catch { problem = error.localizedDescription }
     }
     func replace(with m: Media) {
         guard let c = clip else { return }
         edit { Editor.change(c.id, in: &$0) { x in
             let want = x.duration
-            x.media = m; x.sourceStart = 0; x.curve = m.kind == .photo ? [] : x.curve
+            x.media = m; x.stab = nil; x.sound = nil; x.sourceStart = 0; x.curve = m.kind == .photo ? [] : x.curve
             if m.kind == .photo { x.speed = 1; x.sourceDuration = want } else { let per = x.duration / x.sourceDuration; x.sourceDuration = min(m.duration, want / per) }
         } }
     }
+    private var work: Task<Void, Never>?
+    func cancelWork() { work?.cancel() }
+    /// Runs something slow behind the progress card; a second one can't start until it is over.
+    private func slowly(_ title: String, _ f: @escaping (@escaping (Double) -> Void) async throws -> Void) {
+        guard busy == nil else { return }
+        pause(); busy = title; busyValue = 0
+        work = Task {
+            do { try await f { v in Task { @MainActor [weak self] in if self?.busy != nil { self?.busyValue = v } } } } catch is CancellationError {} catch { problem = error.localizedDescription }
+            busy = nil; busyValue = nil; work = nil
+        }
+    }
+    func stabilize(_ strength: Double?) {
+        guard let c = clip, c.media.kind == .video else { return }
+        guard let strength else { edit { Editor.change(c.id, in: &$0) { $0.stab = nil } }; return }
+        if c.stab != nil { edit { Editor.change(c.id, in: &$0) { $0.stab?.strength = strength } }; return }
+        let id = project.id
+        slowly(L("වීඩියෝ එක smooth කරනවා…", "Smoothing the video…")) { tell in
+            // The whole file is measured, so the clip can still be trimmed longer afterwards.
+            let p = try await Task.detached(priority: .userInitiated) { try await Stabilizer.measure(Store.url(id, c.media.file), from: 0, length: c.media.duration, progress: tell) }.value
+            try Task.checkCancellation()
+            guard p.t.count > 2 else { throw Store.ImportError.unreadable }
+            let name = UUID().uuidString + ".path"; try JSONEncoder().encode(p).write(to: Store.url(id, name))
+            self.edit { q in Editor.change(c.id, in: &q) { $0.stab = Stab(file: name, strength: strength) } }
+        }
+    }
+    func reframe(all: Bool) {
+        let list = all ? project.clips : clip.map { [$0] } ?? [], canvas = project.aspect.size, id = project.id
+        guard !list.isEmpty else { return }
+        slowly(L("මනුස්සයා හොයාගෙන මැදට ගන්නවා…", "Keeping the person in frame…")) { tell in
+            var done: [UUID: [Key]] = [:]
+            for (i, c) in list.enumerated() {
+                done[c.id] = try await Task.detached(priority: .userInitiated) { try await Reframer.run(Store.url(id, c.media.file), clip: c, canvas: canvas) { v in tell((Double(i) + v) / Double(list.count)) } }.value
+                try Task.checkCancellation()
+            }
+            self.edit { q in for (k, v) in done { Editor.change(k, in: &q) { $0.fill = true; $0.pose = v.first?.pose ?? Pose(); $0.keys = v.count > 1 ? v : [] } } }
+            self.note = L("Clips \(done.count)ක් reframe කළා", "Reframed \(done.count) clips")
+        }
+    }
+    /// Pins the chosen text, sticker or overlay to what is inside `box` on the picture under the playhead.
+    func track(_ box: CGRect, size: Bool) {
+        guard let was = pose else { return }
+        let s: Double, len: Double, id: UUID, p = project, at = clock.t
+        if let t = text { s = t.start; len = t.duration; id = t.id } else if case .overlay(let o) = pick, let c = clip { s = c.start; len = c.duration; id = o } else { return }
+        slowly(L("Track කරනවා…", "Tracking…")) { tell in
+            let path = try await Task.detached(priority: .userInitiated) { try await Tracker.run(p, box: box, at: at, from: s, to: s + len, progress: tell) }.value
+            try Task.checkCancellation()
+            let keys = Tracker.keys(path, pose: was, anchor: box, start: s, length: len, size: size)
+            guard keys.count > 1 else { self.note = L("Track කරන්න බැරි වුණා. පැහැදිලි, contrast තියෙන තැනක් තෝරන්න.", "Couldn't follow that. Choose something clear with contrast."); return }
+            self.edit { q in
+                if let i = q.texts.firstIndex(where: { $0.id == id }) { q.texts[i].keys = keys }
+                if let i = q.overlays.firstIndex(where: { $0.id == id }) { q.overlays[i].keys = keys }
+            }
+            self.seek(s); self.play()
+        }
+    }
+    func voice(noise: Double, fx: VoiceFx) {
+        let id = project.id, c = clip, a = audio
+        guard let src = a?.file ?? c?.media.file else { return }
+        func put(_ w: SoundWork?) { edit { q in if let a { if let i = q.audios.firstIndex(where: { $0.id == a.id }) { q.audios[i].sound = w } } else if let c { Editor.change(c.id, in: &q) { $0.sound = w } } } }
+        if noise == 0 && fx == .none { put(nil); return }
+        slowly(L("සද්දය හදනවා…", "Processing the sound…")) { _ in
+            self.busyValue = nil
+            let name = UUID().uuidString + ".m4a"
+            try await Task.detached(priority: .userInitiated) { try await AudioWork.run(Store.url(id, src), to: Store.url(id, name), noise: noise, fx: fx) }.value
+            try Task.checkCancellation()
+            put(SoundWork(file: name, noise: noise, fx: fx)); self.play()
+        }
+    }
+    func toggleDuck() {
+        let on = project.duck == nil; edit { $0.duck = on ? 0.75 : nil }
+        note = on ? L("කතා කරද්දී music එක අඩු වෙනවා", "Music now drops while someone speaks") : L("Auto duck නැවැත්තුවා", "Auto duck is off")
+    }
+    func addSticker(_ text: String, _ style: TextStyle, scale: Double = 1) {
+        var t = TextItem(text: text, start: clock.t, duration: 3, style: style); t.sticker = true; t.pose = Pose(x: 0, y: -0.12, scale: scale)
+        edit { $0.texts.append(t) }; pick = .text(t.id); seek(t.start + 0.6)
+    }
+    /// Changes a caption's words, and tells which single word was changed.
+    func rewrite(_ id: UUID, _ s: String) -> (String, String)? {
+        guard let i = project.texts.firstIndex(where: { $0.id == id }), project.texts[i].text != s else { return nil }
+        let c = Fixes.change(project.texts[i].text, s)
+        edit { $0.texts[i].text = s; Captions.retime(&$0.texts[i]) }
+        if let c { Fixes.learn(c.0, c.1) }
+        return c
+    }
+    func count(_ w: String) -> Int { project.texts.filter(\.isCaption).reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).filter { Fixes.bare(String($0)) == w }.count } }
+    func replaceAll(_ a: String, _ b: String) {
+        edit { p in for i in p.texts.indices where p.texts[i].isCaption {
+            let n = p.texts[i].text.split(separator: " ", omittingEmptySubsequences: false).map { Fixes.replace(String($0), [a: b]) }.joined(separator: " ")
+            if n != p.texts[i].text { p.texts[i].text = n; Captions.retime(&p.texts[i]) }
+        } }
+    }
+    func joinCaption(_ id: UUID) {
+        let l = project.texts.filter(\.isCaption).sorted { $0.start < $1.start }
+        guard let i = l.firstIndex(where: { $0.id == id }), i + 1 < l.count else { return }
+        var a = l[i]; let b = l[i + 1], off = b.start - a.start
+        a.text += " " + b.text; a.words += b.words.map { Word(text: $0.text, t: $0.t + off, d: $0.d) }; a.duration = b.end - a.start
+        edit { p in p.texts.removeAll { $0.id == b.id }; if let k = p.texts.firstIndex(where: { $0.id == a.id }) { p.texts[k] = a } }
+    }
+    func shiftCaptions(_ d: Double) { edit { p in for i in p.texts.indices where p.texts[i].isCaption { p.texts[i].start = max(0, p.texts[i].start + d) } } }
+
     /// Cuts out the parts of the main clips where nobody speaks.
     func cutSilence() async {
         busy = L("නිශ්ශබ්ද තැන් හොයනවා…", "Finding the silent parts…"); defer { busy = nil }
@@ -479,7 +579,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         guard let c = clip, c.media.kind == .video, c.media.hasAudio else { return }
         do {
             var a = try await Store.importAudio(Store.url(project.id, c.media.file), name: L("වීඩියෝ සද්දය", "Video sound"), into: project.id)
-            a.start = start(of: c.id); a.sourceStart = c.sourceStart; a.duration = min(c.sourceDuration, a.total - c.sourceStart)
+            a.sound = c.sound; a.start = start(of: c.id); a.sourceStart = c.sourceStart; a.duration = min(c.sourceDuration, a.total - c.sourceStart)
             edit { p in p.audios.append(a); Editor.change(c.id, in: &p) { $0.volume = 0 } }
             pick = .audio(a.id)
         } catch { problem = error.localizedDescription }
