@@ -65,7 +65,7 @@ final class SmartTests: XCTestCase {
     }
     func testSpeechIsTold() {
         var r = SystemRandomNumberGenerator(); let n = 16000 * 6
-        let talk = (0..<n).map { i -> Float in let t = Double(i) / 16000, on = t.truncatingRemainder(dividingBy: 2) < 1.5, s = max(0, sin(t * 2 * Double.pi * 4.5)); let v: Double = sin(t * 2 * Double.pi * 170) * s * 0.3; return on ? Float(v) : 0.001 }
+        let talk = (0..<n).map { i -> Float in let t = Double(i) / 16000, on = t.truncatingRemainder(dividingBy: 2.4) < 1.4, s = max(0, sin(t * 2 * Double.pi * 4.5)); let v: Double = sin(t * 2 * Double.pi * 170) * s * 0.3; return on ? Float(v) : 0.001 }
         XCTAssertTrue(AutoEdit.isSpeech(talk)); XCTAssertFalse(AutoEdit.isSpeech((0..<n).map { _ in Float.random(in: -0.2...0.2, using: &r) })); XCTAssertFalse(AutoEdit.isSpeech((0..<n).map { Float(0.3 * sin(Double($0) * 0.1)) }))
         var turn = 0; let parts = AutoEdit.talking(clip(6), Listen.speech(talk), zoom: [1, 1.2], turn: &turn, focus: CGPoint(x: 0.2, y: 0.4))
         XCTAssertGreaterThan(parts.count, 2); XCTAssertLessThan(parts.reduce(0) { $0 + $1.duration }, 5.7); XCTAssertEqual(parts[1].pose.scale, 1.2); XCTAssertLessThanOrEqual(abs(parts[1].pose.x), 0.1001)
@@ -75,9 +75,11 @@ final class SmartTests: XCTestCase {
     func testTalkingVideo() async throws {
         let voice = URL(fileURLWithPath: "/tmp/say.wav"); try XCTSkipUnless(FileManager.default.fileExists(atPath: voice.path))
         let x = try await Listen.samples(voice), d = Double(x.count) / Listen.rate; XCTAssertTrue(AutoEdit.isSpeech(x), "a real voice wasn't heard as one")
-        for m in ["beat", "calm", "lofi", "baila"] { let y = try await Listen.samples(Music.url(m)!); print("AUTO \(m) heard as speech: \(AutoEdit.isSpeech(Array(y.prefix(16000 * 12))))") }
+        for m in ["beat", "calm", "lofi", "baila"] { let y = try await Listen.samples(Music.url(m)!); let s = AutoEdit.speaks(Array(y.prefix(16000 * 12))); print("AUTO \(m) heard as speech: \(s)"); XCTAssertFalse(s, m) }
+        print("AUTO voice heard as speech: \(AutoEdit.speaks(x))"); XCTAssertTrue(AutoEdit.speaks(x))
         _ = try Demo.media(id, 0, seconds: d); let both = Store.url(id, "talk.mov")
         try await Eraser.join(Store.url(id, "scene0.mov"), sound: voice, from: 0, length: d, orient: .identity, to: both)
+        let song = Store.url(id, "song.mov"); try await Eraser.join(Store.url(id, "scene0.mov"), sound: Music.url("beat")!, from: 1, length: d, orient: .identity, to: song); let heard = try await Listen.samples(song); XCTAssertEqual(Double(heard.count) / 16000, d, accuracy: 0.2)
         let m = try await Store.importMedia(both, into: id); XCTAssertTrue(m.hasAudio)
         var p = Project(name: "talk"); p.id = id; p.clips = [Clip(media: m, sourceDuration: m.duration)]
         let (q, talk) = try await Editor.assemble(p, .init(vibe: .punchy)) { _ in }

@@ -1,4 +1,5 @@
 import AVFoundation
+import SoundAnalysis
 import Vision
 
 /// Turns raw clips into a finished edit. If someone talks, the talk leads: pauses go, the picture punches in, words appear.
@@ -21,7 +22,19 @@ enum AutoEdit {
         guard c.media.kind == .video, c.media.hasAudio, c.volume > 0.02 else { return nil }
         let x = try await Listen.samples(url), a = max(0, Int(c.sourceStart * Listen.rate)), b = min(x.count, Int((c.sourceStart + c.sourceDuration) * Listen.rate))
         guard b - a > Int(Listen.rate) else { return nil }
-        let y = Array(x[a..<b]); return isSpeech(y) ? Listen.speech(y) : nil
+        let y = Array(x[a..<b]); return speaks(y) ? Listen.speech(y) : nil
+    }
+    /// Asks the phone's own sound classifier; the simple listener below only decides when that isn't available.
+    static func speaks(_ x: [Float]) -> Bool {
+        final class Ear: NSObject, SNResultsObserving { var voice = 0, all = 0
+            func request(_ r: SNRequest, didProduce s: SNResult) {
+                guard let c = s as? SNClassificationResult else { return }; all += 1
+                let v = c.classification(forIdentifier: "speech")?.confidence ?? 0, m = c.classification(forIdentifier: "singing")?.confidence ?? 0; if v > 0.45 && v > m { voice += 1 }
+            }
+        }
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav"), ear = Ear(); defer { try? FileManager.default.removeItem(at: u) }
+        guard (try? Listen.wav(x.prefix(Int(Listen.rate) * 120)).write(to: u)) != nil, let a = try? SNAudioFileAnalyzer(url: u), let r = try? SNClassifySoundRequest(classifierIdentifier: .version1), (try? a.add(r, withObserver: ear)) != nil else { return isSpeech(x) }
+        a.analyze(); return ear.all == 0 ? isSpeech(x) : ear.voice >= 1 && Double(ear.voice) / Double(ear.all) > 0.15
     }
     /// Speech comes in syllables: its loudness rises and falls three to seven times a second and it has pauses. Wind, engines and most music don't.
     static func isSpeech(_ x: [Float]) -> Bool {

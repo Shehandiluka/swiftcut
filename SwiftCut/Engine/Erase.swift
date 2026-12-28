@@ -178,14 +178,22 @@ enum Eraser {
         try await join(silent, sound: sound, from: start, length: total, orient: input.transform, to: out)
     }
     static func join(_ v: URL, sound: URL?, from: Double, length: Double, orient: CGAffineTransform, to out: URL) async throws {
-        guard let sound, let a = try await AVURLAsset(url: sound).loadTracks(withMediaType: .audio).first else { try FileManager.default.moveItem(at: v, to: out); return }
+        // The assets are held until the end: a track is useless once its asset is gone.
+        let heard = sound.map { AVURLAsset(url: $0, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true]) }
+        guard let a = try await heard?.loadTracks(withMediaType: .audio).first else { try FileManager.default.moveItem(at: v, to: out); return }
         let c = AVMutableComposition(), src = AVURLAsset(url: v); guard let t = try await src.loadTracks(withMediaType: .video).first else { throw Store.ImportError.unreadable }
         let vr = try await t.load(.timeRange), ar = try await a.load(.timeRange)
         let x = c.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid); try x?.insertTimeRange(vr, of: t, at: .zero); x?.preferredTransform = orient
         let want = CMTimeRange(start: ar.start + Builder.time(from), duration: Builder.time(length)).intersection(ar)
         if want.duration > .zero { try c.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)?.insertTimeRange(want, of: a, at: .zero) }
-        guard let e = AVAssetExportSession(asset: c, presetName: AVAssetExportPresetPassthrough) else { throw CocoaError(.fileWriteUnknown) }
-        e.outputURL = out; e.outputFileType = .mov; await e.export(); guard e.status == .completed else { throw e.error ?? CocoaError(.fileWriteUnknown) }
+        var last: Error?
+        for preset in [AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality] {      // copied as it is; written again only if the sound's format doesn't allow that
+            guard let e = AVAssetExportSession(asset: c, presetName: preset) else { continue }
+            try? FileManager.default.removeItem(at: out); e.outputURL = out; e.outputFileType = .mov; await e.export()
+            if e.status == .completed { withExtendedLifetime((heard, src)) {}; return }
+            print("ERASE join \(preset): \(e.error.map { "\($0)" } ?? "")"); last = e.error
+        }
+        withExtendedLifetime((heard, src)) {}; throw last ?? CocoaError(.fileWriteUnknown)
     }
 }
 
@@ -201,8 +209,9 @@ extension Editor {
                 try await Task.detached(priority: .userInitiated) { try Eraser.photo(from, box: b, to: Store.url(id, name)) }.value
                 m.file = name; self.edit { p in Editor.change(c.id, in: &p) { $0.media = m } }; return
             }
-            guard let t = try await AVURLAsset(url: from).loadTracks(withMediaType: .video).first else { throw Store.ImportError.unreadable }
-            let (size, tf) = try await t.load(.naturalSize, .preferredTransform), b = Eraser.onFrame(box, clip: c, at: local, canvas: canvas, natural: size, orient: tf), name = UUID().uuidString + ".mov"
+            let asset = AVURLAsset(url: from); guard let t = try await asset.loadTracks(withMediaType: .video).first else { throw Store.ImportError.unreadable }
+            let (size, tf) = try await t.load(.naturalSize, .preferredTransform); withExtendedLifetime(asset) {}
+            let b = Eraser.onFrame(box, clip: c, at: local, canvas: canvas, natural: size, orient: tf), name = UUID().uuidString + ".mov"
             guard b.width > 0.005, b.height > 0.005 else { throw Store.ImportError.unreadable }
             let sound = c.media.hasAudio ? Store.url(id, c.sound?.file ?? c.media.file) : nil, at = c.sourceStart + c.sourceOffset(at: local)
             try await Task.detached(priority: .userInitiated) { try await Eraser.run(from, sound: sound, start: c.sourceStart, length: c.sourceDuration, box: b, at: at, moves: moves, to: Store.url(id, name), tell: tell) }.value

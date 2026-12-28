@@ -8,7 +8,7 @@ final class UITests: XCTestCase {
         let b = app.buttons[label].firstMatch
         for _ in 0..<6 where !(b.exists && b.frame.midX > 50 && b.frame.midX < app.frame.width - 20) {
             let left = b.exists && b.frame.midX <= 50
-            app.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.3 : 0.85, dy: 0.925)).press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.9 : 0.25, dy: 0.925)))
+            app.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.3 : 0.85, dy: 0.925)).press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.9 : 0.25, dy: 0.925))); usleep(700_000)
         }
         XCTAssertTrue(b.waitForExistence(timeout: 5), label); b.tap()
     }
