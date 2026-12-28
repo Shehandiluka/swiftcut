@@ -46,7 +46,7 @@ final class UITests: XCTestCase {
         tap("Stickers"); sleep(3); shot("30-stickers"); app.buttons["tab-Shapes"].tap(); sleep(2); shot("31-shapes"); app.buttons["tab-Party"].tap(); sleep(1); shot("32-emoji")
         app.buttons["tab-Sinhala"].tap(); app.buttons["එළකිරි!"].firstMatch.tap(); sleep(3); shot("33-sticker-added"); app.buttons["done"].tap()
         tap("Track"); sleep(2); shot("34-track"); app.buttons["done"].tap(); app.buttons["back"].tap()
-        tap("Captions"); sleep(2); app.buttons["editCaptions"].tap(); sleep(2); shot("35-caption-list"); app.buttons["captionsDone"].tap(); sleep(1); app.buttons["done"].tap()
+        sleep(1); shot("34b-back"); tap("Captions"); sleep(2); shot("34c-captions"); app.buttons["editCaptions"].tap(); sleep(2); shot("35-caption-list"); app.buttons["captionsDone"].tap(); sleep(1); app.buttons["done"].tap()
         tap("Canvas"); sleep(1); shot("36-canvas"); app.buttons["done"].tap()
         tap("Audio"); tap("Auto duck"); sleep(2); shot("37-duck")
     }
