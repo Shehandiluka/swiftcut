@@ -241,7 +241,12 @@ enum Reframer {
         func settle(_ v: inout [Double]) {
             guard var hold = v.first else { return }
             for i in v.indices { if abs(v[i] - hold) > 0.07 { hold = v[i] }; v[i] = hold }
-            let u = v; for i in v.indices { let s = u[max(0, i - 2)...min(u.count - 1, i + 2)]; v[i] = s.reduce(0, +) / Double(s.count) }
+            let u = v      // smoothed over time, not over samples: long clips are sampled further apart
+            for i in v.indices {
+                var sum = 0.0, n = 0.0
+                for j in max(0, i - 2)...min(u.count - 1, i + 2) where abs(spots[j].0 - spots[i].0) < 0.65 { sum += u[j]; n += 1 }
+                v[i] = sum / n
+            }
         }
         settle(&xs); settle(&ys)
         func lim(_ c: Double, _ size: Double) -> Double { let m = max(0, (size - 1) / 2); return min(m, max(-m, (0.5 - c) * size)) }

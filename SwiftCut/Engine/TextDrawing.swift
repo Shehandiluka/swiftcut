@@ -53,8 +53,17 @@ enum TextDrawing {
         let pad = size * ((s.extra.badge == nil ? 0.45 : s.extra.badge == .burst ? 1.05 : 0.7) + 0.5 * CGFloat(min(1, max(0, s.extra.glow))))
         let out = CGSize(width: ceil(used.width + pad * 2), height: ceil(used.height + pad * 2))
         guard out.width > 1, out.height > 1, out.width < 8000, out.height < 8000 else { return nil }
-        let origin = CGPoint(x: pad - used.minX, y: pad - used.minY)
+        var origin = CGPoint(x: pad - used.minX, y: pad - used.minY)
         let glyphs = manager.glyphRange(for: box)
+        if let b = s.extra.badge, glyphs.length > 0 {
+            // Fonts place Sinhala at different heights in the line: centre what is actually drawn.
+            var line = NSRange()
+            let row = manager.lineFragmentRect(forGlyphAt: 0, effectiveRange: &line), base: CGFloat = row.minY + manager.location(forGlyphAt: 0).y
+            let words = str.attributedSubstring(from: manager.characterRange(forGlyphRange: line, actualGlyphRange: nil))
+            let ink = CTLineGetBoundsWithOptions(CTLineCreateWithAttributedString(words), .useGlyphPathBounds)
+            if ink.height > 1 { let middle: CGFloat = base - ink.midY; origin.y += row.midY - middle }
+            if b == .bubble { origin.y -= size * 0.14 }
+        }
 
         let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = false; format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: out, format: format).image { ctx in
@@ -112,11 +121,11 @@ enum TextDrawing {
         case .bubble:
             let q = CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height - size * 0.28)
             p.append(UIBezierPath(roundedRect: q, cornerRadius: size * 0.42))
-            p.move(to: CGPoint(x: q.minX + q.width * 0.22, y: q.maxY - 1)); p.addLine(to: CGPoint(x: q.minX + q.width * 0.18, y: r.maxY)); p.addLine(to: CGPoint(x: q.minX + q.width * 0.36, y: q.maxY - 1)); p.close()
+            p.move(to: CGPoint(x: q.minX + q.width * 0.22, y: q.maxY - 1)); p.addLine(to: CGPoint(x: q.minX + q.width * 0.36, y: q.maxY - 1)); p.addLine(to: CGPoint(x: q.minX + q.width * 0.18, y: r.maxY)); p.close()
         case .burst:
             let n = 22; for i in 0..<(n * 2) { let a: CGFloat = CGFloat(i) * .pi / CGFloat(n), k: CGFloat = i % 2 == 0 ? 0.5 : 0.42, qx: CGFloat = r.midX + cos(a) * r.width * k, qy: CGFloat = r.midY + sin(a) * r.height * k, q = CGPoint(x: qx, y: qy); i == 0 ? p.move(to: q) : p.addLine(to: q) }; p.close()
         case .ribbon:
-            let q = r.insetBy(dx: 0, dy: size * 0.16), n = q.height * 0.32
+            let q = r.insetBy(dx: 0, dy: size * 0.16), n = min(q.height * 0.2, size * 0.34)
             p.move(to: CGPoint(x: q.minX, y: q.minY)); p.addLine(to: CGPoint(x: q.maxX, y: q.minY)); p.addLine(to: CGPoint(x: q.maxX - n, y: q.midY)); p.addLine(to: CGPoint(x: q.maxX, y: q.maxY)); p.addLine(to: CGPoint(x: q.minX, y: q.maxY)); p.addLine(to: CGPoint(x: q.minX + n, y: q.midY)); p.close()
         case .stamp:
             fill.setStroke(); let o = UIBezierPath(roundedRect: r, cornerRadius: size * 0.16); o.lineWidth = edge * 1.3; o.stroke()
