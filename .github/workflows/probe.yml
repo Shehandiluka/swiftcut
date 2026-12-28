@@ -1,0 +1,11 @@
+# Asks the speech server three small questions, to see how its answers look.
+name: Probe
+on: { push: { paths: [Tools/probe.sh] } }
+permissions: { contents: write }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash Tools/probe.sh > /tmp/r.txt 2>&1; cat /tmp/r.txt
+      - run: mkdir /tmp/o && cp /tmp/r.txt /tmp/o/ && cd /tmp/o && git init -q -b probe-out && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm r && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" probe-out
