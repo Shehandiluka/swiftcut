@@ -1,0 +1,4 @@
+translate {"translation":"Today we came to see the mountains. This place is very beautiful.","source":"si","engine":"google"}
+translate {"translation":"இன்று நாங்கள் மலைகளைப் பார்க்க வந்தோம். இந்த இடம் மிகவும் அழகாக இருக்கிறது.","source":"si","engine":"google"}
+ai {"text":"speed 2\nmusic 50\nfilter mono"}
+ai {"text":"ලස්සනම කපු ගවුම්!\nසුවපහසුයි, අලංකාරයි, උසස්ම තත්වයෙන්.\nඅදම රැගෙන යන්න එන්න.\nනිල්මිණී Fashion වෙත එන්න."}
