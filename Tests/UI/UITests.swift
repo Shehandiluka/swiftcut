@@ -22,7 +22,7 @@ final class UITests: XCTestCase {
         XCTAssertTrue(app.buttons["undo"].isEnabled)
         tap("Adjust"); sleep(1); shot("06-adjust"); app.buttons["tab-HSL"].tap(); sleep(1); shot("07-hsl"); app.buttons["tab-Curves"].tap(); sleep(1); shot("08-curves"); app.buttons["done"].tap()
         tap("Mask"); app.buttons["Circle"].firstMatch.tap(); sleep(2); shot("09-mask"); app.buttons["done"].tap(); app.buttons["undo"].tap()
-        app.buttons["back"].tap(); (app.buttons.matching(identifier: "joint").allElementsBoundByIndex.first { $0.isHittable } ?? app.buttons["joint"].firstMatch).tap(); sleep(8); shot("10-transition"); app.buttons["done"].tap()
+        app.buttons["back"].tap(); (app.buttons.matching(identifier: "joint").allElementsBoundByIndex.first { $0.frame.midX > 40 && $0.frame.midX < app.frame.width - 90 } ?? app.buttons["joint"].firstMatch).tap(); sleep(8); shot("10-transition"); app.buttons["done"].tap()
         app.buttons["export"].tap(); sleep(1); shot("11-export"); app.buttons["runExport"].tap()
         XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 400)); sleep(2); shot("12-ready")
     }
