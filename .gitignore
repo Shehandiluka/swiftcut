@@ -3,3 +3,4 @@ SwiftCut/Info.plist
 build/
 .DS_Store
 __pycache__/
+node_modules/

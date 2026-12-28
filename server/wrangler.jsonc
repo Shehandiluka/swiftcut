@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "swiftcut",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "routes": [{ "pattern": "cut.swiftlabslk.com", "custom_domain": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "swiftcut", "database_id": "fe67d0e0-5c37-468d-88db-9172d2c7da08" }],
+  "observability": { "enabled": false }
+}

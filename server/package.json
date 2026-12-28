@@ -1,0 +1,1 @@
+{ "name": "swiftcut-server", "private": true, "type": "module", "scripts": { "test": "node --test test/api.test.mjs", "deploy": "wrangler deploy" }, "devDependencies": { "wrangler": "^4" } }
