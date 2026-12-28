@@ -24,7 +24,7 @@ struct PanelView: View {
         case .look, .fx, .transition, .style, .captions, .music, .sfx, .adjust, .speed, .words, .stickers, .ask, .speak: return 296
         case .stab, .track: return 176
         case .erase: return 180
-        case .auto: return 262
+        case .auto: return 276
         case .retouch: return 252
         case .translate: return 218
         case .cutout, .volume, .fade: return 190

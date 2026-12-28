@@ -177,7 +177,7 @@ enum Eraser {
         guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         try await join(silent, sound: sound, from: start, length: total, orient: input.transform, to: out)
     }
-    private static func join(_ v: URL, sound: URL?, from: Double, length: Double, orient: CGAffineTransform, to out: URL) async throws {
+    static func join(_ v: URL, sound: URL?, from: Double, length: Double, orient: CGAffineTransform, to out: URL) async throws {
         guard let sound, let a = try await AVURLAsset(url: sound).loadTracks(withMediaType: .audio).first else { try FileManager.default.moveItem(at: v, to: out); return }
         let c = AVMutableComposition(), src = AVURLAsset(url: v); guard let t = try await src.loadTracks(withMediaType: .video).first else { throw Store.ImportError.unreadable }
         let vr = try await t.load(.timeRange), ar = try await a.load(.timeRange)

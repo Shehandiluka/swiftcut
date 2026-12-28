@@ -138,7 +138,7 @@ enum TextDrawing {
     static func drawn(_ d: Drawn, _ s: TextStyle, t: Double, width: CGFloat) -> CIImage? {
         let p = min(1, max(0.02, t / 0.55)), e = 1 - pow(1 - p, 3), step = Int(e * 40), key = "d\(d)|\(s)|\(step)|\(Int(width))" as NSString
         if let hit = cache.object(forKey: key) { return hit }
-        let u = CGFloat(s.size) / 74 * width * 0.3, box = CGSize(width: u, height: [.underline, .highlight].contains(d) ? u * 0.34 : u), pad = u * 0.16, line = u * 0.075
+        let u = CGFloat(s.size) / 74 * width * 0.3, box = CGSize(width: u, height: [.underline, .line, .highlight].contains(d) ? u * 0.34 : u), pad = u * 0.16, line = u * 0.075
         func q(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: pad + x * box.width, y: pad + y * box.height) }
         let b = UIBezierPath(); var solid = false, thick = line
         switch d {
@@ -146,6 +146,7 @@ enum TextDrawing {
         case .curve: b.move(to: q(0, 0.1)); b.addCurve(to: q(0.86, 0.9), controlPoint1: q(0.75, -0.12), controlPoint2: q(1, 0.35)); b.move(to: q(0.5, 0.72)); b.addLine(to: q(0.84, 0.95)); b.addLine(to: q(1.02, 0.55))
         case .circle: b.move(to: q(0.72, 0.05)); b.addCurve(to: q(0.02, 0.55), controlPoint1: q(0.35, -0.08), controlPoint2: q(0, 0.18)); b.addCurve(to: q(0.98, 0.5), controlPoint1: q(0.05, 1.15), controlPoint2: q(0.98, 1.08)); b.addCurve(to: q(0.4, 0.06), controlPoint1: q(0.98, 0.12), controlPoint2: q(0.7, -0.02))
         case .box: b.move(to: q(0, 0)); b.addLine(to: q(1, 0.02)); b.addLine(to: q(0.99, 1)); b.addLine(to: q(0.01, 0.98)); b.close()
+        case .line: b.move(to: q(0, 0.62)); b.addLine(to: q(1, 0.38))
         case .underline: b.move(to: q(0, 0.25)); b.addCurve(to: q(1, 0.18), controlPoint1: q(0.3, 0.02), controlPoint2: q(0.7, 0.05)); b.addCurve(to: q(0.22, 0.72), controlPoint1: q(0.75, 0.35), controlPoint2: q(0.4, 0.45)); b.addCurve(to: q(0.82, 0.8), controlPoint1: q(0.4, 0.6), controlPoint2: q(0.65, 0.62))
         case .highlight: b.move(to: q(0, 0.5)); b.addLine(to: q(1, 0.46)); thick = box.height * 0.8
         case .cross: b.move(to: q(0, 0)); b.addLine(to: q(1, 1)); b.move(to: q(1, 0)); b.addLine(to: q(0, 1)); thick = line * 1.4

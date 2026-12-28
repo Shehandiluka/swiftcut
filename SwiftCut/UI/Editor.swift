@@ -44,7 +44,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         pause(); job?.cancel(); saver?.cancel()
         if let w = watcher { player.removeTimeObserver(w); watcher = nil }
         player.replaceCurrentItem(with: nil)
-        Store.save(project)
+        if project.isEmpty && undos.isEmpty { Store.delete(project.id) } else { Store.save(project) }
     }
 
     // MARK: changing the project

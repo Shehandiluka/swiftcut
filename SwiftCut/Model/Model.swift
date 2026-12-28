@@ -72,7 +72,7 @@ struct Retouch: Codable, Equatable { var smooth = 0.5, light = 0.2, even = 0.3, 
 struct Stab: Codable, Equatable { var file: String; var strength = 0.5 }
 enum LoopAnim: String, Codable, CaseIterable { case beat, wiggle, float, shake, spin }
 enum Badge: String, Codable, CaseIterable { case pill, bubble, burst, ribbon, stamp }
-enum Drawn: String, Codable, CaseIterable { case arrow, curve, circle, box, underline, highlight, cross, check, spark, heart, star, bolt }
+enum Drawn: String, Codable, CaseIterable { case arrow, curve, circle, box, underline, line, highlight, cross, check, spark, heart, star, bolt }
 struct Mask: Codable, Equatable {
     var shape = MaskShape.none
     var x = 0.0, y = 0.0, w = 0.6, h = 0.6      // shares of the picture

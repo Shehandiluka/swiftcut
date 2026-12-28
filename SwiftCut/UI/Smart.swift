@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-private struct Hint: View { let s: String; init(_ s: String) { self.s = s }; var body: some View { Text(s).font(.system(size: 12)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).frame(maxWidth: .infinity) } }
+private struct Hint: View { let s: String; init(_ s: String) { self.s = s }; var body: some View { Text(s).font(.system(size: 12)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity) } }
 private struct Tick: View {
     let name: String; @Binding var on: Bool
     var body: some View {

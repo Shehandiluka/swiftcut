@@ -34,8 +34,7 @@ enum AutoEdit {
             if v < l[i - 1] || v <= l[i + 1] || v < l[i - 2] || v < l[i + 2] { continue }
             peaks += 1; last = i
         }
-        let loud = Double(l.filter { $0 > top * 0.25 }.count) / 50
-        let pace = Double(peaks) / max(0.5, loud)
+        let talking = Listen.speech(x).reduce(0) { $0 + $1.length }, pace = Double(peaks) / max(0.5, talking)
         return low < top * 0.22 && pace > 2.2 && pace < 9
     }
 
@@ -110,7 +109,7 @@ enum AutoEdit {
         ("⚠️", ["පරිස්සම", "අනතුර", "danger", "careful"]), ("✅", ["හරිම", "හරියට", "correct"]), ("❌", ["වැරදි", "එපා", "wrong", "never"]), ("🎵", ["සින්දු", "music", "song"]), ("☕️", ["තේ ", "කෝපි", "tea", "coffee"]), ("🏖️", ["මුහුද", "වෙරළ", "beach"]), ("⛰️", ["කන්ද", "කඳු", "mountain"]), ("👶", ["බබා", "ළමයි", "baby"]), ("🐶", ["බල්ල", "dog"]), ("🙏", ["ස්තූති", "ස්තුති", "thank"]), ("👀", ["බලන්න", "look", "watch"]), ("🤔", ["ඇයි", "මොකද", "why"]), ("🏆", ["ජය", "දිනු", "win"])]
     static func sign(_ w: String) -> String? {
         let s = Fixes.bare(w).lowercased() + " "; guard s.count > 2 else { return nil }
-        for (e, k) in signs where k.contains(where: { s.hasPrefix($0) }) { return e }
+        for (e, k) in signs where k.contains(where: { (s as NSString).range(of: $0, options: [.literal, .anchored]).location == 0 }) { return e }
         return nil
     }
     /// Emoji that pop up as something is mentioned: never two at once, never the same one twice in a row.

@@ -37,7 +37,7 @@ struct Ad: Equatable {
         return clean(s)
     }
     static func clean(_ s: String) -> [String] {
-        s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"^[0-9]+[.)]\s*|^[-*•]\s*|\*\*"#, with: "", options: .regularExpression) }.filter { !$0.isEmpty }.prefix(4).map { String($0.prefix(60)) }
+        s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"\*\*|^[0-9]+[.)]\s*|^[-*•]\s*"#, with: "", options: .regularExpression) }.filter { !$0.isEmpty }.prefix(4).map { String($0.prefix(60)) }
     }
 
     /// Puts it all together. `cuts` are pictures of the product without its background, where that worked.
@@ -58,43 +58,43 @@ struct Ad: Equatable {
         /// The product itself, standing on the coloured wall.
         func stand(_ i: Int, _ from: Double, _ d: Double, y: Double, scale: Double) {
             let i = i % media.count, free: Media? = i < cuts.count ? cuts[i] : nil, m = free ?? media[i]
-            var o = Clip(media: m, sourceDuration: m.kind == .photo ? d : min(d, m.duration)); o.start = from; o.volume = 0; let s = m.height > m.width * 1.3 ? scale * 0.72 : scale
+            var o = Clip(media: m, sourceDuration: m.kind == .photo ? d : min(d, m.duration)); o.start = from; o.volume = 0; let s = free == nil ? scale * min(1.6, max(1, m.width / max(1, m.height))) : m.height > m.width * 1.3 ? scale * 0.72 : scale
             o.keys = [Key(t: 0, pose: Pose(y: y + 0.06, scale: s * 0.7, rotation: -4, opacity: 0), ease: .overshoot), Key(t: min(0.45, d / 2), pose: Pose(y: y, scale: s), ease: .linear), Key(t: d, pose: Pose(y: y - 0.008, scale: s * 1.05), ease: .linear)]
             if free == nil { o.pro.mask.shape = .rect; o.pro.mask.w = 1; o.pro.mask.h = 1; o.pro.mask.round = 0.08; o.pro.mask.feather = 0 }
             p.overlays.append(o)
         }
-        func say(_ s: String, _ from: Double, _ d: Double, y: Double, size: Double, font: String? = nil, ink: String? = nil, anim: TextAnim = .rise, _ f: (inout TextItem) -> Void = { _ in }) {
+        func say(_ s: String, _ from: Double, _ d: Double, y: Double, size: Double, font: String? = nil, ink: String? = nil, anim: TextAnim = .rise, wide: Double = 22, _ f: (inout TextItem) -> Void = { _ in }) {
             guard !s.isEmpty else { return }
             var t = TextItem(text: s, start: from, duration: max(0.4, d)); t.style.font = font ?? style.title; t.style.color = ink ?? style.ink; t.style.shadow = false; t.style.anim = anim; t.style.extra.out = .fade; t.pose.y = y
-            t.style.size = min(size, size * 13 / Double(max(13, s.split(separator: "\n").map(\.count).max() ?? s.count))); f(&t); p.texts.append(t)
+            t.style.size = min(size, size * wide / Double(max(1, s.count))); f(&t); p.texts.append(t)
         }
         // 1. The hook, over the best photo.
         let dark = style == .luxe ? "F6E7C1" : "FFFFFF"
         scene(media[0], long, true); p.clips[0].adjust.brightness = -0.12; p.clips[0].adjust.vignette = 0.5
-        say(c[0], 0.1, long - 0.15, y: -0.06, size: 150, ink: dark, anim: .zoomOut) { $0.style.shadow = true; $0.style.strokeWidth = style == .bold ? 0.35 : 0 }
-        say(self.product, 0.45, long - 0.5, y: 0.1, size: 74, ink: style.popInk, anim: .slide) { $0.style.extra.badge = .pill; $0.style.background = style.pop }
+        say(c[0], 0.1, long - 0.15, y: -0.06, size: 215, ink: dark, anim: .zoomOut, wide: 9) { $0.style.shadow = true; $0.style.strokeWidth = style == .bold ? 0.35 : 0 }
+        say(self.product, 0.45, long - 0.5, y: 0.11, size: 92, ink: style.popInk, anim: .slide, wide: 16) { $0.style.extra.badge = .pill; $0.style.background = style.pop }
         // 2. The product from every side.
         let rest = media.count > 1 ? Array(1..<min(media.count, 6)) : [0]
         for (n, i) in rest.enumerated() {
             let s = at; if n % 2 == 0 { scene(wall, short + 0.4, true); stand(i, s + 0.05, short + 0.2, y: -0.05, scale: 0.86) } else { scene(media[i], short, true) }
-            if n == 0 { say(c[1], s + 0.2, short + 0.1, y: 0.33, size: 76) }
+            if n == 0 { say(c[1], s + 0.2, short + 0.1, y: 0.34, size: 84) }
         }
         // 3. The price.
         if !price.isEmpty {
             let s = at; scene(wall, long + 0.4, true); stand(0, s + 0.05, long + 0.2, y: -0.14, scale: 0.74)
             if !old.isEmpty {
-                say(Ad.money(old), s + 0.35, long - 0.1, y: 0.17, size: 64, anim: .fade)
-                var x = TextItem(text: "strike", start: s + 0.75, duration: max(0.4, long - 0.5), style: Stickers.shape(.highlight)); x.style.extra.drawn = .underline; x.style.color = style.pop; x.style.size = 74; x.pose = Pose(y: 0.17, scale: 1.1); x.sticker = true; p.texts.append(x)
+                say(Ad.money(old), s + 0.35, long - 0.1, y: 0.165, size: 78, anim: .fade)
+                var x = TextItem(text: "strike", start: s + 0.75, duration: max(0.4, long - 0.5), style: Stickers.shape(.line)); x.style.color = style.pop; x.style.size = 90; x.pose = Pose(y: 0.165); x.sticker = true; p.texts.append(x)
             }
-            say(Ad.money(price), s + 0.7, long - 0.45, y: 0.28, size: 128, ink: style.popInk, anim: .pop) { $0.style.extra.badge = .ribbon; $0.style.background = style.pop }
+            say(Ad.money(price), s + 0.7, long - 0.45, y: 0.28, size: 150, ink: style.popInk, anim: .pop, wide: 11) { $0.style.extra.badge = .ribbon; $0.style.background = style.pop }
             if let v = saving { say("-\(v)%", s + 1.0, long - 0.75, y: -0.36, size: 92, font: "SCHeavy", ink: style.popInk, anim: .pop) { $0.style.extra.badge = .burst; $0.style.background = style.pop; $0.style.extra.loop = .beat; $0.pose.x = 0.27; $0.pose.rotation = 10 } }
         }
         // 4. Where to get it.
         let s = at; scene(wall, long + 0.8, true, last: true)
-        say(shop, s + 0.15, long + 0.6, y: -0.2, size: 118)
-        say(c[2], s + 0.4, long + 0.35, y: -0.06, size: 62, font: "SCRound")
-        say(phone, s + 0.65, long + 0.1, y: 0.09, size: 96, font: "SCHeavy", ink: style.popInk, anim: .pop) { $0.style.extra.badge = .pill; $0.style.background = style.pop; $0.style.extra.loop = .beat }
-        say(c[3], s + 0.9, long - 0.15, y: 0.24, size: 66, font: "SCRound")
+        say(shop, s + 0.15, long + 0.6, y: -0.21, size: 150, wide: 12)
+        say(c[2], s + 0.4, long + 0.35, y: -0.06, size: 78, font: "SCRound")
+        say(phone, s + 0.65, long + 0.1, y: 0.09, size: 116, font: "SCHeavy", ink: style.popInk, anim: .pop, wide: 14) { $0.style.extra.badge = .pill; $0.style.background = style.pop; $0.style.extra.loop = .beat }
+        say(c[3], s + 0.9, long - 0.15, y: 0.24, size: 82, font: "SCRound")
         if let u = Music.url(style.music) { var a = try await Store.importAudio(u, name: Music.title(style.music), into: id); a.duration = min(a.total, p.mainEnd); a.volume = 0.8; a.fadeOut = 0.8; p.audios = [a] }
         return p
     }

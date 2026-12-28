@@ -22,7 +22,7 @@ final class UITests: XCTestCase {
         XCTAssertTrue(app.buttons["undo"].isEnabled)
         tap("Adjust"); sleep(1); shot("06-adjust"); app.buttons["tab-HSL"].tap(); sleep(1); shot("07-hsl"); app.buttons["tab-Curves"].tap(); sleep(1); shot("08-curves"); app.buttons["done"].tap()
         tap("Mask"); app.buttons["Circle"].firstMatch.tap(); sleep(2); shot("09-mask"); app.buttons["done"].tap(); app.buttons["undo"].tap()
-        app.buttons["back"].tap(); app.buttons["joint"].firstMatch.tap(); sleep(8); shot("10-transition"); app.buttons["done"].tap()
+        app.buttons["back"].tap(); (app.buttons.matching(identifier: "joint").allElementsBoundByIndex.first { $0.isHittable } ?? app.buttons["joint"].firstMatch).tap(); sleep(8); shot("10-transition"); app.buttons["done"].tap()
         app.buttons["export"].tap(); sleep(1); shot("11-export"); app.buttons["runExport"].tap()
         XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 400)); sleep(2); shot("12-ready")
     }
@@ -36,7 +36,8 @@ final class UITests: XCTestCase {
         if app.buttons["back"].exists { app.buttons["back"].tap() }
         tap("Audio"); tap("Sound FX"); sleep(1); shot("17-sfx"); app.buttons["done"].tap(); app.buttons["back"].tap()
         app.buttons["close"].tap(); sleep(3); shot("18-home")
-        app.tabBars.buttons["Templates"].tap(); sleep(20); shot("19-templates")
+        app.tabBars.buttons["Templates"].tap(); sleep(20); shot("19-templates"); app.buttons["Festive"].firstMatch.tap(); sleep(2)
+        for _ in 0..<4 where !app.buttons["උපන්දින සුබපැතුම්"].firstMatch.isHittable { app.swipeUp() }
         app.buttons["උපන්දින සුබපැතුම්"].firstMatch.tap(); sleep(9); shot("20-template")
     }
     func testNewTools() {
@@ -57,7 +58,7 @@ final class UITests: XCTestCase {
         tap("Words"); sleep(2); app.buttons["කඳුකරේ"].firstMatch.tap(); app.buttons["බලන්න"].firstMatch.tap(); sleep(1); shot("44-words"); app.buttons["cutWords"].tap(); sleep(2); shot("45-words-cut"); app.buttons["wordsDone"].tap(); sleep(1)
         tap("Text"); tap("Translate"); sleep(1); shot("46-translate"); app.buttons["done"].tap(); tap("AI voice"); sleep(1); shot("47-ai-voice"); app.buttons["done"].tap(); app.buttons["back"].tap()
         tap("Edit"); tap("Retouch"); sleep(1); app.buttons["Natural"].tap(); sleep(1); shot("48-retouch"); app.buttons["done"].tap()
-        tap("Remove"); sleep(1); shot("49-remove"); app.buttons["runErase"].tap(); sleep(9); shot("50-removed"); app.buttons["back"].tap()
+        tap("Remove"); sleep(1); shot("49-remove"); app.buttons["runErase"].tap(); sleep(3); let stop = app.buttons["නවත්තන්න"].firstMatch; for _ in 0..<60 where stop.exists { sleep(4) }; sleep(3); shot("50-removed"); app.buttons["back"].tap()
         tap("Audio"); tap("Music"); sleep(12); shot("51-music")
     }
     func testNewScreens() {

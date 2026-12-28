@@ -1,6 +1,10 @@
 import Foundation
 
 /// What can be asked for in words. The phone understands the usual ways of saying these itself; only a request it can't place is sent to the AI, which answers in the same short form.
+extension String {
+    /// Finds letters even inside a joined Sinhala letter, which `contains` treats as one unbreakable character.
+    func holds(_ w: String) -> Bool { (self as NSString).range(of: w, options: .literal).location != NSNotFound }
+}
 enum Command: Equatable {
     case speed(Double), volume(Double), music(Double), look(Look), bright(Double), contrast(Double), colour(Double), warm(Double)
     case silence, captions, translate(Captions.Language), text(String), trimStart(Double), trimEnd(Double), keepFirst(Double), split, delete, reverse, freeze, stabilize, denoise, duck, reframe, retouch, cutout, blurBack
@@ -56,7 +60,7 @@ enum Command: Equatable {
     static let numbers: [(String, Double)] = [("භාගයක්", 0.5), ("බාගයක්", 0.5), ("half", 0.5), ("එකහමාර", 1.5), ("දහය", 10), ("දෙක", 2), ("තුන", 3), ("හතර", 4), ("පහ", 5), ("හය", 6), ("හත", 7), ("අට", 8), ("නවය", 9), ("එකක්", 1), ("two", 2), ("three", 3), ("four", 4), ("five", 5), ("ten", 10)]
     static func number(_ s: String) -> Double? {
         if let r = s.range(of: #"[0-9]+(\.[0-9]+)?"#, options: .regularExpression) { return Double(s[r]) }
-        return numbers.first { s.contains($0.0) }?.1
+        return numbers.first { s.holds($0.0) }?.1
     }
     /// The usual ways of asking, in Sinhala, Singlish-free English and a mix of the two. Returns nil when any part of the request isn't understood.
     static func parse(_ request: String) -> [Command]? {
@@ -67,7 +71,7 @@ enum Command: Equatable {
     static func pieces(_ s: String) -> [String] {
         // Words to be written on the video may hold anything, so they aren't taken apart.
         if quoted(s) != nil { return [s] }
-        var t = s.lowercased().replacingOccurrences(of: #"(?<![0-9])[.,]|[.,](?![0-9])|[;\n]"#, with: "|", options: .regularExpression)
+        var t = s.lowercased().replacingOccurrences(of: "black and white", with: "b&w").replacingOccurrences(of: #"(?<![0-9])[.,]|[.,](?![0-9])|[;\n]"#, with: "|", options: .regularExpression)
         for j in [" සහ ", " ඊට පස්සේ ", " ඊළඟට ", " then ", " and "] { t = t.replacingOccurrences(of: j, with: "|") }
         for j in ["කරලා ", "දාලා ", "කපලා ", "අයින් කරලා "] { t = t.replacingOccurrences(of: j, with: j + "|") }
         return t.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -80,7 +84,7 @@ enum Command: Equatable {
         return nil
     }
     private static func one(_ s: String) -> [Command]? {
-        func has(_ w: String...) -> Bool { w.contains { s.contains($0) } }
+        func has(_ w: String...) -> Bool { w.contains { s.holds($0) } }
         if let q = quoted(s) { return [.text(q)] }
         let less = has("අඩු", "less", "lower", "down", "reduce", "quiet"), more = has("වැඩි", "more", "louder", "up", "increase"), off = has("අයින්", "remove", "නැති", "off", "නවත්ත", "delete", "මකන්න", "කපන්න", "cut")
         if has("undo", "අන්ඩු", "ආපහු කලින්") { return [.undo] }

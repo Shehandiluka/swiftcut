@@ -71,6 +71,19 @@ final class SmartTests: XCTestCase {
         XCTAssertGreaterThan(parts.count, 2); XCTAssertLessThan(parts.reduce(0) { $0 + $1.duration }, 5.7); XCTAssertEqual(parts[1].pose.scale, 1.2); XCTAssertLessThanOrEqual(abs(parts[1].pose.x), 0.1001)
         XCTAssertEqual(AutoEdit.sign("ආදරෙයි!"), "❤️"); XCTAssertNil(AutoEdit.sign("මේ"))
     }
+    /// A recorded voice, made on the Mac that runs the tests, laid over a video.
+    func testTalkingVideo() async throws {
+        let voice = URL(fileURLWithPath: "/tmp/say.wav"); try XCTSkipUnless(FileManager.default.fileExists(atPath: voice.path))
+        let x = try await Listen.samples(voice), d = Double(x.count) / Listen.rate; XCTAssertTrue(AutoEdit.isSpeech(x), "a real voice wasn't heard as one")
+        for m in ["beat", "calm", "lofi", "baila"] { let y = try await Listen.samples(Music.url(m)!); print("AUTO \(m) heard as speech: \(AutoEdit.isSpeech(Array(y.prefix(16000 * 12))))") }
+        _ = try Demo.media(id, 0, seconds: d); let both = Store.url(id, "talk.mov")
+        try await Eraser.join(Store.url(id, "scene0.mov"), sound: voice, from: 0, length: d, orient: .identity, to: both)
+        let m = try await Store.importMedia(both, into: id); XCTAssertTrue(m.hasAudio)
+        var p = Project(name: "talk"); p.id = id; p.clips = [Clip(media: m, sourceDuration: m.duration)]
+        let (q, talk) = try await Editor.assemble(p, .init(vibe: .punchy)) { _ in }
+        print("AUTO talk \(d)s became \(q.mainEnd)s in \(q.clips.count) pieces"); XCTAssertTrue(talk); XCTAssertGreaterThan(q.clips.count, 2); XCTAssertLessThan(q.mainEnd, d - 1.5)
+        _ = try await Builder.build(q)
+    }
     func testMontage() async throws {
         var p = Project(name: "m"); p.id = id; for i in 0..<5 { p.clips.append(Clip(media: try photo(i), sourceDuration: 3)) }
         let m = try Demo.media(id, 1, seconds: 4); p.clips.append(Clip(media: m, sourceDuration: 4))

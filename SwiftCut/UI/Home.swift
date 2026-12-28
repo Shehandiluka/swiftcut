@@ -69,13 +69,13 @@ struct Home: View {
                 HStack { Text("SwiftCut").font(.system(size: 22, weight: .bold)).tracking(-0.4); Spacer(); Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: 18)).frame(width: 44, height: 44) }.accessibilityLabel("Settings") }.padding(.leading, 18).padding(.trailing, 8)
                 Button { start() } label: {
                     ZStack(alignment: .bottomLeading) {
-                        Hero()
+                        Hero().allowsHitTesting(false)
                         LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.72)], startPoint: .top, endPoint: .bottom)
                         HStack(spacing: 13) {
                             Image(systemName: "plus").font(.system(size: 19, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 46, height: 46).background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) { Text("New project").font(.system(size: 19, weight: .semibold)); Text(L("වීඩියෝ සහ ෆොටෝ වලින් පටන් ගන්න", "Start from your videos and photos")).font(.system(size: 13)).foregroundStyle(.white.opacity(0.75)) }
                         }.padding(16)
-                    }.foregroundStyle(.white).frame(height: 190).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }.foregroundStyle(.white).frame(height: 190).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }.buttonStyle(Press()).padding(.horizontal, 18).padding(.top, 6).accessibilityIdentifier("new")
                 HStack(spacing: 8) {
                     quick("One-tap edit", "wand.and.stars") { start(.auto) }

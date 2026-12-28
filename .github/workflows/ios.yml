@@ -25,6 +25,7 @@ jobs:
       - name: Test
         env: { TEST_RUNNER_OUT: /tmp/frames }
         run: |
+          say -o /tmp/say.wav --data-format=LEI16@16000 "Hello friends, welcome back to my little shop. [[slnc 1400]] Today I want to show you three things that I love. [[slnc 1200]] The first one is this blue dress, and it is made by hand." || true; ls -la /tmp/say.wav || true
           set -o pipefail
           xcodebuild test-without-building -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build -resultBundlePath t.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|Executed|EXPORT|BEATS|STAB|TRACK|NOISE|DUCK|ERASE|SKIN|LINK|AUTO|Fatal|crash" | tee -a out/result.txt
       - name: Keep the results

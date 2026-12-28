@@ -58,7 +58,7 @@ enum Face {
         if r.even > 0.01 {
             // Less red in the reds, a touch more of everything else.
             let k = CGFloat(r.even), m = CIFilter.colorMatrix(); m.inputImage = top
-            m.rVector = CIVector(x: 1 - 0.06 * k, y: 0.05 * k, z: 0, w: 0); m.gVector = CIVector(x: 0.045 * k, y: 1 - 0.03 * k, z: 0, w: 0); m.bVector = CIVector(x: 0.03 * k, y: 0.02 * k, z: 1 - 0.03 * k, w: 0); top = m.outputImage ?? top
+            m.rVector = CIVector(x: 1 - 0.035 * k, y: 0.04 * k, z: 0, w: 0); m.gVector = CIVector(x: 0.018 * k, y: 1 - 0.015 * k, z: 0, w: 0); m.bVector = CIVector(x: 0.012 * k, y: 0.01 * k, z: 1 - 0.015 * k, w: 0); top = m.outputImage ?? top
         }
         if r.light > 0.01 { let g = CIFilter.gammaAdjust(); g.inputImage = top; g.power = Float(1 - 0.22 * r.light); top = g.outputImage ?? top }
         var out = through(top.cropped(to: e), img, skin)
