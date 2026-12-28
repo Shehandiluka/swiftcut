@@ -19,18 +19,18 @@ final class MotionAudioTests: XCTestCase {
     }
 
     func testStabilizerFindsAndRemovesShake() async throws {
-        func shake(_ t: Double) -> (x: Double, y: Double, turn: Double) { (9 * sin(t * 19) + 5 * sin(t * 31), 8 * cos(t * 23), 0.008 * sin(t * 17)) }
+        func shake(_ t: Double) -> (x: Double, y: Double, turn: Double) { let a: Double = 9 * sin(t * 19), b: Double = 5 * sin(t * 31), c: Double = 8 * cos(t * 23), d: Double = 0.008 * sin(t * 17); return (x: a + b, y: c, turn: d) }
         let m = try film("shaky.mov", seconds: 2, at: shake), u = Store.url(id, m.file)
         let p = try await Stabilizer.measure(u, from: 0, length: 2) { _ in }
         XCTAssertGreaterThan(p.t.count, 50)
         let z = shake(0); var worst = 0.0
-        for (i, t) in p.t.enumerated() { let s = shake(t); worst = max(worst, abs(p.x[i] * 540 - (s.x - z.x)), abs(p.y[i] * 540 - (s.y - z.y))) }
+        for (i, t) in p.t.enumerated() { let s = shake(t), ex: Double = p.x[i] * 540 - (s.x - z.x), ey: Double = p.y[i] * 540 - (s.y - z.y); worst = max(worst, abs(ex), abs(ey)) }
         print("STAB worst error \(worst) px of 540"); XCTAssertLessThan(worst, 5)
         let file = UUID().uuidString + ".path"; try JSONEncoder().encode(p).write(to: Store.url(id, file))
         var q = Project(name: "s"); q.id = id; var c = Clip(media: m, sourceDuration: 2); c.stab = Stab(file: file, strength: 1); q.clips = [c]
         let out = try await Exporter.run(q, quality: .hd, fps: 30) { _ in }
         let after = try await Stabilizer.measure(out, from: 0.3, length: 1.4) { _ in }, before = try await Stabilizer.measure(u, from: 0.3, length: 1.4) { _ in }
-        func jump(_ p: Stabilizer.Path) -> Double { zip(p.x, p.x.dropFirst()).map { abs($1 - $0) }.reduce(0, +) + zip(p.y, p.y.dropFirst()).map { abs($1 - $0) }.reduce(0, +) }
+        func jump(_ p: Stabilizer.Path) -> Double { var s = 0.0; for i in 1..<p.x.count { s += abs(p.x[i] - p.x[i - 1]); s += abs(p.y[i] - p.y[i - 1]) }; return s }
         print("STAB movement \(jump(before)) -> \(jump(after))"); XCTAssertLessThan(jump(after), jump(before) * 0.4)
     }
     func testTrackerFollows() async throws {
@@ -53,7 +53,8 @@ final class MotionAudioTests: XCTestCase {
     }
     func testReframing() async throws {
         let wide = Clip(media: Media(file: "w", kind: .video, duration: 4, width: 1920, height: 1080, hasAudio: false), sourceDuration: 4), tall = Aspect.tall.size
-        let k = Reframer.keys([0, 1, 2, 3, 4].map { ($0, CGPoint(x: $0 < 2 ? 0.3 : 0.7, y: 0.5)) }, clip: wide, canvas: tall)
+        let spots: [(Double, CGPoint?)] = [(0, CGPoint(x: 0.3, y: 0.5)), (1, CGPoint(x: 0.3, y: 0.5)), (2, CGPoint(x: 0.7, y: 0.5)), (3, CGPoint(x: 0.7, y: 0.5)), (4, CGPoint(x: 0.7, y: 0.5))]
+        let k = Reframer.keys(spots, clip: wide, canvas: tall)
         let W = 1920 * (1920.0 / 1080) / 1080
         XCTAssertEqual(k.first!.pose.x, 0.2 * W, accuracy: 0.25); XCTAssertLessThan(k.last!.pose.x, 0)
         for x in k { XCTAssertLessThanOrEqual(abs(x.pose.x), (W - 1) / 2 + 1e-9) }
@@ -64,13 +65,13 @@ final class MotionAudioTests: XCTestCase {
     func testNoiseGoesAndVoiceStays() {
         var r = SystemRandomNumberGenerator(); let n = 44100 * 3
         var x = (0..<n).map { _ in Float.random(in: -0.03...0.03, using: &r) }
-        for i in 44100..<88200 { let t = Double(i) / 44100; x[i] += Float(0.25 * sin(2 * .pi * 220 * t) + 0.15 * sin(2 * .pi * 660 * t)) }
+        for i in 44100..<88200 { let t = Double(i) / 44100; let a: Double = 0.25 * sin(2 * Double.pi * 220 * t), b: Double = 0.15 * sin(2 * Double.pi * 660 * t); x[i] += Float(a + b) }
         let y = AudioWork.clean(x, amount: 1)
         let quiet = rms(y[10000..<35000]) / rms(x[10000..<35000]), loud = rms(y[50000..<80000]) / rms(x[50000..<80000])
         print("NOISE left \(quiet), voice kept \(loud)"); XCTAssertLessThan(quiet, 0.25); XCTAssertEqual(loud, 1, accuracy: 0.2)
     }
     func testVoiceEffects() async throws {
-        let src = Store.url(id, "s.wav"), tone = (0..<32000).map { Float(0.4 * sin(2 * .pi * 300 * Double($0) / 16000)) }
+        let src = Store.url(id, "s.wav"), tone = (0..<32000).map { (i: Int) -> Float in let a: Double = 2 * Double.pi * 300 * Double(i) / 16000; return Float(0.4 * sin(a)) }
         try Listen.wav(tone[...]).write(to: src)
         func pitch(_ x: [Float]) -> Double { let s = x[8000..<24000]; return Double(zip(s, s.dropFirst()).filter { $0 <= 0 && $1 > 0 }.count) }
         for f in VoiceFx.allCases {
@@ -86,11 +87,11 @@ final class MotionAudioTests: XCTestCase {
         XCTAssertEqual(at(0), 0); XCTAssertEqual(at(2), 1, accuracy: 1e-6); XCTAssertEqual(at(3.5), 0.25, accuracy: 1e-6); XCTAssertEqual(at(4.2), 0.25, accuracy: 1e-6); XCTAssertEqual(at(7), 1, accuracy: 1e-6); XCTAssertEqual(at(10), 0)
         // And in a finished mix: a "voice" from 1 to 2 seconds over steady music.
         var v = [Float](repeating: 0, count: 48000); for i in 16000..<32000 { v[i] = 0.4 * sin(Float(i) * 0.02) }
-        try Listen.wav(v[...]).write(to: Store.url(id, "v.wav")); try Listen.wav((0..<48000).map { 0.2 * sin(Float($0) * 0.9) }[...]).write(to: Store.url(id, "m.wav"))
+        try Listen.wav(v[...]).write(to: Store.url(id, "v.wav")); let hum: [Float] = (0..<48000).map { (i: Int) -> Float in 0.2 * sin(Float(i) * 0.9) }; try Listen.wav(hum[...]).write(to: Store.url(id, "m.wav"))
         var p = Project(name: "d"); p.id = id; p.duck = 0.75
         p.audios = [AudioItem(file: "v.wav", name: Voice.name, total: 3, duration: 3), AudioItem(file: "m.wav", name: "Music", total: 3, duration: 3)]
         let out = try await Exporter.sound(p, voiceOnly: false), y = try await Listen.samples(out)
-        func high(_ a: Int, _ b: Int) -> Float { rms(zip(y[a..<b], y[(a + 1)..<(b + 1)]).map { $1 - $0 }[...]) }
+        func high(_ a: Int, _ b: Int) -> Float { var d: [Float] = []; for i in a..<b { d.append(y[i + 1] - y[i]) }; return rms(d[...]) }
         print("DUCK \(high(3000, 9000)) -> \(high(20000, 28000))"); XCTAssertLessThan(high(20000, 28000), high(3000, 9000) * 0.45)
     }
     func testCaptionAccuracyTools() {
@@ -101,7 +102,8 @@ final class MotionAudioTests: XCTestCase {
         var l = [Float](repeating: 1, count: 300); for i in 107...110 { l[i] = 0.05 }
         let w = Captions.snap([Word(text: "a", t: 0.5, d: 0.5), Word(text: "b", t: 1, d: 0.6)], l)
         XCTAssertEqual(w[1].t, 1.07, accuracy: 0.011); XCTAssertEqual(w[1].t + w[1].d, 1.6, accuracy: 1e-6)
-        XCTAssertGreaterThan(rms(Captions.polish((0..<16000).map { 0.01 * sin(Float($0) * 0.3) })[8000...]), 0.05)
+        let faint: [Float] = (0..<16000).map { (i: Int) -> Float in 0.01 * sin(Float(i) * 0.3) }
+        XCTAssertGreaterThan(rms(Captions.polish(faint)[8000...]), 0.05)
     }
     func testStickersDraw() throws {
         for (i, s) in Stickers.sinhala.enumerated() {

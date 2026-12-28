@@ -654,7 +654,7 @@ private struct StylePanel: View {
                             let on = out ? (t.style.extra.out ?? .none) == a : t.style.anim == a
                             Swatch(name: a.name, on: on, act: { e.liveText { if out { $0.style.extra.out = a == .none ? nil : a } else { $0.style.anim = a } }; e.settle(); e.seek(out ? max(t.start, t.end - 0.8) : t.start); e.play() }, size: CGSize(width: 92, height: 52)) { TextPreview(style: sample(a), text: "අකුරු", id: "an\(out)") }
                         } }.padding(.horizontal, 18) }.frame(height: 76)
-                        if !out { Strip([nil] + LoopAnim.allCases.map(Optional.some), now: .some(t.style.extra.loop), name: { $0.map { $0.rawValue.prefix(1).uppercased() + $0.rawValue.dropFirst() } ?? "No loop" }) { v in e.liveText { $0.style.extra.loop = v }; e.settle(); e.seek(t.start); e.play() } }
+                        if !out { Strip(LoopAnim.choices, now: .some(t.style.extra.loop), name: LoopAnim.label) { (v: LoopAnim?) in e.liveText { $0.style.extra.loop = v }; e.settle(); e.seek(t.start); e.play() } }
                         if !t.words.isEmpty { Strip(WordStyle.allCases, now: t.style.words, name: \.name) { v in e.liveText { $0.style.words = v }; e.settle() } }
                     }
                     if t.isCaption { Button("Apply to all captions") { e.edit { p in for i in p.texts.indices where p.texts[i].isCaption { p.texts[i].style = t.style; p.texts[i].pose = t.pose } }; e.note = L("Captions ඔක්කොටම දැම්මා", "Applied to every caption") }.font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent).frame(height: 36) }
