@@ -57,9 +57,10 @@ enum Captions {
         var o = w
         for i in o.indices.dropFirst() {
             let gap = o[i].t - (o[i - 1].t + o[i - 1].d); guard gap < 0.06 else { continue }
-            let c = Int(o[i].t * 100), r = Int(min(0.14, min(o[i - 1].d, o[i].d) * 0.45) * 100)
+            let c = Int(o[i].t * 100), short: Double = min(o[i - 1].d, o[i].d) * 0.45, r = Int(min(0.14, short) * 100)
             let a = max(0, c - r), b = min(levels.count - 1, c + r); guard r > 1, a < b else { continue }
-            let at = (a...b).min { levels[$0] * (1 + 0.02 * Float(abs($0 - c))) < levels[$1] * (1 + 0.02 * Float(abs($1 - c))) }!
+            var at = c, low = Float.infinity
+            for k in a...b { let far = Float(abs(k - c)), v: Float = levels[k] * (1 + 0.02 * far); if v < low { low = v; at = k } }
             let t = Double(at) / 100, end = o[i].t + o[i].d
             o[i - 1].d = max(0.05, t - o[i - 1].t); o[i].t = t; o[i].d = max(0.05, end - t)
         }

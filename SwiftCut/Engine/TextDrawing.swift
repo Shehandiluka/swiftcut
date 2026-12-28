@@ -114,7 +114,7 @@ enum TextDrawing {
             p.append(UIBezierPath(roundedRect: q, cornerRadius: size * 0.42))
             p.move(to: CGPoint(x: q.minX + q.width * 0.22, y: q.maxY - 1)); p.addLine(to: CGPoint(x: q.minX + q.width * 0.18, y: r.maxY)); p.addLine(to: CGPoint(x: q.minX + q.width * 0.36, y: q.maxY - 1)); p.close()
         case .burst:
-            let n = 22; for i in 0..<(n * 2) { let a = CGFloat(i) * .pi / CGFloat(n), k: CGFloat = i % 2 == 0 ? 1 : 0.84, q = CGPoint(x: r.midX + cos(a) * r.width / 2 * k, y: r.midY + sin(a) * r.height / 2 * k); i == 0 ? p.move(to: q) : p.addLine(to: q) }; p.close()
+            let n = 22; for i in 0..<(n * 2) { let a: CGFloat = CGFloat(i) * .pi / CGFloat(n), k: CGFloat = i % 2 == 0 ? 0.5 : 0.42, qx: CGFloat = r.midX + cos(a) * r.width * k, qy: CGFloat = r.midY + sin(a) * r.height * k, q = CGPoint(x: qx, y: qy); i == 0 ? p.move(to: q) : p.addLine(to: q) }; p.close()
         case .ribbon:
             let q = r.insetBy(dx: 0, dy: size * 0.16), n = q.height * 0.32
             p.move(to: CGPoint(x: q.minX, y: q.minY)); p.addLine(to: CGPoint(x: q.maxX, y: q.minY)); p.addLine(to: CGPoint(x: q.maxX - n, y: q.midY)); p.addLine(to: CGPoint(x: q.maxX, y: q.maxY)); p.addLine(to: CGPoint(x: q.minX, y: q.maxY)); p.addLine(to: CGPoint(x: q.minX + n, y: q.midY)); p.close()

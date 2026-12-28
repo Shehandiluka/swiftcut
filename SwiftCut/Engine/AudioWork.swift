@@ -87,7 +87,7 @@ enum AudioWork {
     }
     private static func robot(_ x: [Float]) -> [Float] {
         let d = Int(rate * 0.011)
-        return x.indices.map { i in let s = x[i] * Float(0.35 + 0.65 * sin(2 * .pi * 78 * Double(i) / rate)); return (s + (i >= d ? x[i - d] * 0.45 : 0)) * 1.1 }
+        return x.indices.map { i in let w: Double = sin(2 * Double.pi * 78 * Double(i) / rate), s: Float = x[i] * Float(0.35 + 0.65 * w), late: Float = i >= d ? x[i - d] * 0.45 : 0; return (s + late) * 1.1 }
     }
 
     private static func colour(_ ch: [[Float]], _ fx: VoiceFx) throws -> [[Float]] {
@@ -136,19 +136,19 @@ enum AudioWork {
         let end = start + length, i = min(fadeIn, length / 2), o = min(fadeOut, length / 2), slide = 0.25
         var spans: [Listen.Span] = []
         for s in talk.sorted(by: { $0.start < $1.start }) where s.end > start && s.start < end { if let l = spans.last, s.start - l.end < 0.9 { spans[spans.count - 1].end = max(l.end, s.end) } else { spans.append(s) } }
-        var marks = Set([start, end, start + i, end - o])
-        for s in spans { for t in [s.start - slide, s.start, s.end, s.end + slide * 2] where t > start && t < end { marks.insert(t) } }
+        var marks: Set<Double> = [start, end, start + i, end - o]
+        for s in spans { let four: [Double] = [s.start - slide, s.start, s.end, s.end + slide * 2]; for t in four where t > start && t < end { marks.insert(t) } }
         func low(_ t: Double) -> Double {
             var k = 1.0
             for s in spans {
-                let x = t < s.start ? (s.start - t) / slide : t > s.end ? (t - s.end) / (slide * 2) : 0
+                var x = 0.0; if t < s.start { x = (s.start - t) / slide } else if t > s.end { x = (t - s.end) / (slide * 2) }
                 k = min(k, dip + (1 - dip) * min(1, max(0, x)))
             }
             return k
         }
         return marks.sorted().map { t in
-            let a = i > 0.01 ? min(1, (t - start) / i) : 1, b = o > 0.01 ? min(1, (end - t) / o) : 1
-            return (t, volume * max(0, min(a, b)) * low(t))
+            let a: Double = i > 0.01 ? min(1, (t - start) / i) : 1, b: Double = o > 0.01 ? min(1, (end - t) / o) : 1
+            let edge: Double = max(0, min(a, b)); return (t: t, v: volume * edge * low(t))
         }
     }
 }

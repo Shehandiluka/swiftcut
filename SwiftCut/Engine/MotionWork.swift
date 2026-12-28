@@ -81,7 +81,9 @@ enum Stabilizer {
         guard votes.count >= 4 else { return (0, 0, 0) }
         func median(_ v: [Double]) -> Double { let s = v.sorted(); return s.count % 2 == 1 ? s[s.count / 2] : (s[s.count / 2 - 1] + s[s.count / 2]) / 2 }
         let mx = median(votes.map(\.dx)), my = median(votes.map(\.dy))
-        let turn = median(votes.compactMap { v in let q = v.x * v.x + v.y * v.y; return q > 400 ? (v.x * (v.dy - my) - v.y * (v.dx - mx)) / q : nil })
+        var turns: [Double] = []
+        for v in votes { let q: Double = v.x * v.x + v.y * v.y; if q > 400 { let c: Double = v.x * (v.dy - my) - v.y * (v.dx - mx); turns.append(c / q) } }
+        let turn = turns.isEmpty ? 0 : median(turns)
         return (mx, my, abs(turn) < 0.06 ? turn : 0)
     }
 
@@ -92,14 +94,14 @@ enum Stabilizer {
             t = p.t
             let step = p.t.count > 1 ? (p.t.last! - p.t[0]) / Double(p.t.count - 1) : 1.0 / 30, sigma = max(0.5, (0.12 + 0.9 * strength) / max(0.001, step))
             func calm(_ v: [Double]) -> [Double] {
-                let r = min(Int(sigma * 3), 240), k = (-r...r).map { exp(-Double($0 * $0) / (2 * sigma * sigma)) }
+                let r = min(Int(sigma * 3), 240), two = 2 * sigma * sigma, k: [Double] = (-r...r).map { (n: Int) -> Double in exp(-Double(n * n) / two) }
                 return v.indices.map { i in
                     var s = 0.0, w = 0.0
                     for j in -r...r {
                         // Past the ends the path is continued as its own reflection, so the first and last second aren't dragged.
                         var q = i + j, flip = 0.0
                         if q < 0 { q = min(v.count - 1, -q); flip = 1 } else if q >= v.count { q = max(0, 2 * v.count - 2 - q); flip = 2 }
-                        let x = flip == 0 ? v[q] : flip == 1 ? 2 * v[0] - v[q] : 2 * v[v.count - 1] - v[q]
+                        var x = v[q]; if flip == 1 { x = 2 * v[0] - x } else if flip == 2 { x = 2 * v[v.count - 1] - x }
                         s += x * k[j + r]; w += k[j + r]
                     }
                     return s / w
@@ -188,9 +190,11 @@ enum Tracker {
         var out: [Key] = []
         for p in calm {
             let t = min(length, max(0, p.t - start)); if let l = out.last, t - l.t < 0.095 { continue }
-            var q = pose; let k = size ? Double((p.box.width / max(0.001, anchor.width) + p.box.height / max(0.001, anchor.height)) / 2) : 1
-            q.x = Double(p.box.midX) - 0.5 + (pose.x - (Double(anchor.midX) - 0.5)) * k
-            q.y = Double(p.box.midY) - 0.5 + (pose.y - (Double(anchor.midY) - 0.5)) * k
+            var q = pose, k = 1.0
+            if size { let a = Double(p.box.width / max(0.001, anchor.width)), b = Double(p.box.height / max(0.001, anchor.height)); k = (a + b) / 2 }
+            let ax = Double(anchor.midX) - 0.5, ay = Double(anchor.midY) - 0.5, bx = Double(p.box.midX) - 0.5, by = Double(p.box.midY) - 0.5
+            q.x = bx + (pose.x - ax) * k
+            q.y = by + (pose.y - ay) * k
             q.scale = pose.scale * k; out.append(Key(t: t, pose: q, ease: .linear))
         }
         return out
@@ -220,7 +224,7 @@ enum Reframer {
         b.upperBodyOnly = false
         func best(_ v: [CGRect]) -> CGPoint? {
             v.max { x, y in
-                func score(_ r: CGRect) -> CGFloat { r.width * r.height * (near.map { 1.4 - min(1, abs(r.midX - $0.x)) } ?? 1) }
+                func score(_ r: CGRect) -> CGFloat { var k: CGFloat = 1; if let n = near { k = 1.4 - min(1, abs(r.midX - n.x)) }; return r.width * r.height * k }
                 return score(x) < score(y)
             }.map { CGPoint(x: $0.midX, y: 1 - $0.midY) }
         }
@@ -245,7 +249,10 @@ enum Reframer {
         for (i, s) in spots.enumerated() {
             var x = lim(xs[i], W); if clip.flipped { x = -x }
             let q = Pose(x: x, y: lim(ys[i] + 0.06, H))
-            if i > 0, i < spots.count - 1, let l = out.last?.pose, abs(l.x - q.x) < 0.002, abs(l.y - q.y) < 0.002, abs(lim(xs[i + 1], W) - lim(xs[i], W)) < 0.002 { continue }
+            if i > 0, i < spots.count - 1, let l = out.last?.pose {
+                let ahead = abs(lim(xs[i + 1], W) - lim(xs[i], W)) + abs(lim(ys[i + 1] + 0.06, H) - q.y)
+                if abs(l.x - q.x) < 0.002, abs(l.y - q.y) < 0.002, ahead < 0.003 { continue }
+            }
             out.append(Key(t: s.0, pose: q, ease: .linear))
         }
         return out
