@@ -68,6 +68,13 @@ struct EditorView: View {
     private func ask(_ p: Picking) { e.pause(); picking = p; picked = []; showPicker = true }
     private func open(_ p: Panel) { Haptic.select(); e.settle(); panel = p }
     private func aim() { let t = e.clock.t; if let s = e.text.map({ ($0.start, $0.end) }) ?? e.clip.map({ ($0.start, $0.start + $0.duration) }), t < s.0 || t > s.1 - 0.05 { e.seek(s.0 + 0.05) }; open(.track) }
+    /// Moves the playhead to where the chosen clip is seen by itself, not halfway through a transition.
+    private func alone() {
+        guard let c = e.clip else { return }
+        var a = e.start(of: c.id), b = a + c.duration
+        if let x = e.project.layout.first(where: { $0.clip.id == c.id }) { a += x.into?.duration ?? 0; b -= x.out?.duration ?? 0 }
+        if e.clock.t < a + 0.02 { e.seek(min(b, a + 0.05)) } else if e.clock.t > b - 0.05 { e.seek(max(a, b - 0.1)) }
+    }
     private func close() { e.settle(); panel = nil; if case .joint = e.pick { e.pick = .none } }
     private func addText() { e.addText(L("ඔයාගේ text එක", "Your text"), style: Captions.styles.first { $0.id == "Clean" }!.style); if let t = e.text { e.seek(t.start + 0.6) }; open(.words) }
 
@@ -202,7 +209,7 @@ struct EditorView: View {
         tool("Filters", "camera.filters") { open(.look) }
         tool("Adjust", "slider.horizontal.3") { open(.adjust) }
         tool("Retouch", "face.dashed") { open(.retouch) }
-        tool("Remove", "eraser") { let s = e.clip.map { e.start(of: $0.id) } ?? 0, d = e.clip?.duration ?? 0; if e.clock.t < s || e.clock.t > s + d - 0.05 { e.seek(s + 0.05) }; open(.erase) }
+        tool("Remove", "eraser") { alone(); open(.erase) }
         tool("Cutout", "person.crop.rectangle") { open(.cutout) }
         if video { tool("Stabilize", "hand.raised.slash") { open(.stab) } }
         tool("Reframe", "person.crop.rectangle.stack") { e.reframe(all: false) }

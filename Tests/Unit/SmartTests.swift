@@ -97,9 +97,10 @@ final class SmartTests: XCTestCase {
     }
     func testErasing() async throws {
         let bg = try XCTUnwrap(UIImage(contentsOfFile: XCTUnwrap(Samples.url(2)).path)?.cgImage), s = CGSize(width: 360, height: 640)
-        func film(_ n: String, ball: Bool) throws -> URL {
+        func film(_ n: String, ball: Bool, still: Bool = false) throws -> URL {
             let u = Store.url(id, n); try MediaFactory.video(u, size: s, seconds: 2, fps: 15) { g, t in
                 g.interpolationQuality = .medium; g.draw(bg, in: CGRect(x: -40 + 10 * t, y: -60 + 6 * t, width: 440, height: 782))
+                let t = still ? 1 : t
                 if ball { g.setFillColor(UIColor.red.cgColor); g.fillEllipse(in: CGRect(x: 60 + 90 * t, y: 220, width: 60, height: 60)); g.setFillColor(UIColor.white.cgColor); g.fillEllipse(in: CGRect(x: 80 + 90 * t, y: 240, width: 20, height: 20)) }
             }; return u
         }
@@ -112,6 +113,11 @@ final class SmartTests: XCTestCase {
             for i in stride(from: 0, to: x.count, by: 4) { if z[i] > 170, z[i + 1] < 90 { was += 1; e += abs(Double(x[i]) - Double(y[i])) + abs(Double(x[i + 1]) - Double(y[i + 1])); n += 2; if x[i] > 170, x[i + 1] < 90 { red += 1 } } }
             print("ERASE at \(t): \(was) red before, \(red) after, off by \(e / max(1, n))"); XCTAssertGreaterThan(was, 1000); XCTAssertLessThan(red, was / 50); XCTAssertLessThan(e / max(1, n), 14)
         }
+        // Something that never moves, like a stain on the lens, while the camera pans.
+        let fixed = try film("fixed.mov", ball: true, still: true), out2 = Store.url(id, "out2.mov"); try await Eraser.run(fixed, sound: nil, start: 0, length: 2, box: box, at: 1, moves: false, to: out2) { _ in }
+        let z = pixels(try await frame(fixed, 1)), x = pixels(try await frame(out2, 1)); var red = 0, was = 0
+        for i in stride(from: 0, to: x.count, by: 4) where z[i] > 170 && z[i + 1] < 90 { was += 1; if x[i] > 170, x[i + 1] < 90 { red += 1 } }
+        print("ERASE fixed: \(was) red before, \(red) after"); XCTAssertLessThan(red, was / 50); save(try await frame(out2, 1), "erase-fixed")
         save(try await frame(out, 1), "erase-after"); save(try await frame(a, 1), "erase-before")
         let d = try await AVURLAsset(url: out).load(.duration).seconds; XCTAssertEqual(d, 2, accuracy: 0.1)
     }

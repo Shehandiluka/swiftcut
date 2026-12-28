@@ -77,16 +77,16 @@ struct Ad: Equatable {
         let rest = media.count > 1 ? Array(1..<min(media.count, 6)) : [0]
         for (n, i) in rest.enumerated() {
             let s = at; if n % 2 == 0 { scene(wall, short + 0.4, true); stand(i, s + 0.05, short + 0.2, y: -0.05, scale: 0.86) } else { scene(media[i], short, true) }
-            if n == 0 { say(c[1], s + 0.2, short + 0.1, y: 0.34, size: 84) }
+            if n == 0 { say(c[1], s + 0.2, short + 0.1, y: 0.34, size: 76) }
         }
         // 3. The price.
         if !price.isEmpty {
             let s = at; scene(wall, long + 0.4, true); stand(0, s + 0.05, long + 0.2, y: -0.14, scale: 0.74)
             if !old.isEmpty {
-                say(Ad.money(old), s + 0.35, long - 0.1, y: 0.165, size: 78, anim: .fade)
-                var x = TextItem(text: "strike", start: s + 0.75, duration: max(0.4, long - 0.5), style: Stickers.shape(.line)); x.style.color = style.pop; x.style.size = 90; x.pose = Pose(y: 0.165); x.sticker = true; p.texts.append(x)
+                say(Ad.money(old), s + 0.35, long - 0.1, y: 0.165, size: 104, anim: .fade)
+                var x = TextItem(text: "strike", start: s + 0.75, duration: max(0.4, long - 0.5), style: Stickers.shape(.line)); x.style.color = style.pop; x.style.size = 96; x.pose = Pose(y: 0.165); x.sticker = true; p.texts.append(x)
             }
-            say(Ad.money(price), s + 0.7, long - 0.45, y: 0.28, size: 150, ink: style.popInk, anim: .pop, wide: 11) { $0.style.extra.badge = .ribbon; $0.style.background = style.pop }
+            say(Ad.money(price), s + 0.7, long - 0.45, y: 0.285, size: 150, ink: style.popInk, anim: .pop, wide: 11) { $0.style.extra.badge = .ribbon; $0.style.background = style.pop }
             if let v = saving { say("-\(v)%", s + 1.0, long - 0.75, y: -0.36, size: 92, font: "SCHeavy", ink: style.popInk, anim: .pop) { $0.style.extra.badge = .burst; $0.style.background = style.pop; $0.style.extra.loop = .beat; $0.pose.x = 0.27; $0.pose.rotation = 10 } }
         }
         // 4. Where to get it.
