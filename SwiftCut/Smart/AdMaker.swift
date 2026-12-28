@@ -56,7 +56,7 @@ struct Ad: Equatable {
             p.clips.append(x); at += x.duration - (last ? 0 : min(j.duration, x.duration * 0.45)); k += 1
         }
         /// The product itself, standing on the coloured wall.
-        func product(_ i: Int, _ from: Double, _ d: Double, y: Double, scale: Double) {
+        func stand(_ i: Int, _ from: Double, _ d: Double, y: Double, scale: Double) {
             let i = i % media.count, free: Media? = i < cuts.count ? cuts[i] : nil, m = free ?? media[i]
             var o = Clip(media: m, sourceDuration: m.kind == .photo ? d : min(d, m.duration)); o.start = from; o.volume = 0; let s = m.height > m.width * 1.3 ? scale * 0.72 : scale
             o.keys = [Key(t: 0, pose: Pose(y: y + 0.06, scale: s * 0.7, rotation: -4, opacity: 0), ease: .overshoot), Key(t: min(0.45, d / 2), pose: Pose(y: y, scale: s), ease: .linear), Key(t: d, pose: Pose(y: y - 0.008, scale: s * 1.05), ease: .linear)]
@@ -76,12 +76,12 @@ struct Ad: Equatable {
         // 2. The product from every side.
         let rest = media.count > 1 ? Array(1..<min(media.count, 6)) : [0]
         for (n, i) in rest.enumerated() {
-            let s = at; if n % 2 == 0 { scene(wall, short + 0.4, true); product(i, s + 0.05, short + 0.2, y: -0.05, scale: 0.86) } else { scene(media[i], short, true) }
+            let s = at; if n % 2 == 0 { scene(wall, short + 0.4, true); stand(i, s + 0.05, short + 0.2, y: -0.05, scale: 0.86) } else { scene(media[i], short, true) }
             if n == 0 { say(c[1], s + 0.2, short + 0.1, y: 0.33, size: 76) }
         }
         // 3. The price.
         if !price.isEmpty {
-            let s = at; scene(wall, long + 0.4, true); product(0, s + 0.05, long + 0.2, y: -0.14, scale: 0.74)
+            let s = at; scene(wall, long + 0.4, true); stand(0, s + 0.05, long + 0.2, y: -0.14, scale: 0.74)
             if !old.isEmpty {
                 say(Ad.money(old), s + 0.35, long - 0.1, y: 0.17, size: 64, anim: .fade)
                 var x = TextItem(text: "strike", start: s + 0.75, duration: max(0.4, long - 0.5), style: Stickers.shape(.highlight)); x.style.extra.drawn = .underline; x.style.color = style.pop; x.style.size = 74; x.pose = Pose(y: 0.17, scale: 1.1); x.sticker = true; p.texts.append(x)

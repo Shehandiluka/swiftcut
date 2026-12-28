@@ -9,14 +9,16 @@ enum Eraser {
     /// A box on the canvas as a box on the clip's own frames, before the camera's rotation is applied. Both in shares, y down.
     static func onFrame(_ box: CGRect, clip c: Clip, at local: Double, canvas: CGSize, natural: CGSize, orient: CGAffineTransform) -> CGRect {
         let odd = c.quarterTurns % 2 != 0, mw = odd ? c.media.height : c.media.width, mh = odd ? c.media.width : c.media.height, p = c.pose(at: local)
-        let a = canvas.width / max(1, mw), b = canvas.height / max(1, mh), k = (c.fill ? max(a, b) : min(a, b)) * p.scale, r = -p.rotation * Double.pi / 180
+        let a: Double = Double(canvas.width) / max(1, mw), b: Double = Double(canvas.height) / max(1, mh), k: Double = (c.fill ? max(a, b) : min(a, b)) * p.scale, r: Double = -p.rotation * Double.pi / 180
         let shown = CGRect(origin: .zero, size: natural).applying(orient), back = orient.inverted()
         func point(_ q: CGPoint) -> CGPoint {
-            let dx: Double = (Double(q.x) - 0.5 - p.x) * canvas.width, dy: Double = (Double(q.y) - 0.5 - p.y) * canvas.height
-            var x: Double = (dx * cos(r) - dy * sin(r)) / k / mw, y: Double = (dx * sin(r) + dy * cos(r)) / k / mh
+            let cw = Double(canvas.width), ch = Double(canvas.height), co: Double = cos(r), si: Double = sin(r)
+            let dx: Double = (Double(q.x) - 0.5 - p.x) * cw, dy: Double = (Double(q.y) - 0.5 - p.y) * ch
+            let rx: Double = dx * co - dy * si, ry: Double = dx * si + dy * co
+            var x: Double = rx / k / mw, y: Double = ry / k / mh
             if c.flipped { x = -x }
             for _ in 0..<((4 - c.quarterTurns % 4) % 4) { let o = x; x = -y; y = o }        // turns the rest of the way round, back to upright
-            let up = CGPoint(x: shown.minX + (x + 0.5) * shown.width, y: shown.minY + (y + 0.5) * shown.height).applying(back)
+            let ux: CGFloat = shown.minX + CGFloat(x + 0.5) * shown.width, uy: CGFloat = shown.minY + CGFloat(y + 0.5) * shown.height, up = CGPoint(x: ux, y: uy).applying(back)
             return CGPoint(x: up.x / natural.width, y: up.y / natural.height)
         }
         let v = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.minX, y: box.maxY), CGPoint(x: box.maxX, y: box.maxY)].map(point)

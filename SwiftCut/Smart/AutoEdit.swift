@@ -28,7 +28,12 @@ enum AutoEdit {
         let l = Listen.levels(x, step: 320); guard l.count > 60 else { return false }      // 50 a second
         let s = l.sorted(), top = s[s.count * 9 / 10], low = s[s.count * 15 / 100]; guard top > 0.012 else { return false }
         var peaks = 0, last = -10
-        for i in 2..<(l.count - 2) where l[i] > top * 0.35 && l[i] >= l[i - 1] && l[i] > l[i + 1] && l[i] >= l[i - 2] && l[i] >= l[i + 2] && i - last > 5 { peaks += 1; last = i }
+        let gate: Float = top * 0.35
+        for i in 2..<(l.count - 2) {
+            let v = l[i]; if v <= gate || i - last <= 5 { continue }
+            if v < l[i - 1] || v <= l[i + 1] || v < l[i - 2] || v < l[i + 2] { continue }
+            peaks += 1; last = i
+        }
         let loud = Double(l.filter { $0 > top * 0.25 }.count) / 50
         let pace = Double(peaks) / max(0.5, loud)
         return low < top * 0.22 && pace > 2.2 && pace < 9
@@ -64,10 +69,17 @@ enum AutoEdit {
         try await Frames.grey(url, from: 0, length: min(m.duration, 90), width: 96) { px, w, h, t in
             n += 1; if n % 5 != 1 { return true }
             var edge = 0, sum = 0, move = 0
-            for y in stride(from: 1, to: h - 1, by: 2) { for x in stride(from: 1, to: w - 1, by: 2) { let i = y * w + x; edge += abs(Int(px[i]) - Int(px[i + 1])) + abs(Int(px[i]) - Int(px[i + w])); sum += Int(px[i]); if !last.isEmpty { move += abs(Int(px[i]) - Int(last[i])) } } }
-            let k = Double(max(1, (w / 2 - 1) * (h / 2 - 1))), light = Double(sum) / k / 255, sharp = min(1, Double(edge) / k / 22), motion = Double(move) / k / 255
-            let lit = 1 - min(1, abs(light - 0.48) * 1.8), lively = motion < 0.12 ? min(1, motion * 14) : max(0, 1 - (motion - 0.12) * 6)
-            marks.append((t, sharp * 0.45 + lit * 0.3 + lively * 0.25)); last = px; return true
+            for y in stride(from: 1, to: h - 1, by: 2) { for x in stride(from: 1, to: w - 1, by: 2) {
+                let i = y * w + x, v = Int(px[i]), a = Int(px[i + 1]), b = Int(px[i + w])
+                edge += abs(v - a); edge += abs(v - b); sum += v
+                if !last.isEmpty { move += abs(v - Int(last[i])) }
+            } }
+            let cells = max(1, (w / 2 - 1) * (h / 2 - 1)), k = Double(cells)
+            let light: Double = Double(sum) / k / 255, sharp: Double = min(1, Double(edge) / k / 22), motion: Double = Double(move) / k / 255
+            let lit: Double = 1 - min(1, abs(light - 0.48) * 1.8)
+            let lively: Double = motion < 0.12 ? min(1, motion * 14) : max(0, 1 - (motion - 0.12) * 6)
+            var mark: Double = sharp * 0.45; mark += lit * 0.3; mark += lively * 0.25
+            marks.append((t, mark)); last = px; return true
         }
         return window(marks, length: length, total: m.duration)
     }
@@ -75,7 +87,8 @@ enum AutoEdit {
         var top = -1.0, at = 0.0
         for (t, _) in m where t + length <= total - 0.05 {
             let inside = m.filter { $0.0 >= t && $0.0 <= t + length }; guard !inside.isEmpty else { continue }
-            let s = inside.reduce(0) { $0 + $1.1 } / Double(inside.count) + (inside.map(\.1).min() ?? 0) * 0.5; if s > top { top = s; at = t }
+            var sum = 0.0, low = 9.0; for x in inside { sum += x.1; low = min(low, x.1) }
+            let s: Double = sum / Double(inside.count) + low * 0.5; if s > top { top = s; at = t }
         }
         return at
     }
