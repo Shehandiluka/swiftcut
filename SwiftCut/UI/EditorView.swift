@@ -64,7 +64,7 @@ struct EditorView: View {
         }
         .overlay(alignment: .top) { if let n = e.note { Text(n).font(.system(size: 13, weight: .medium)).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 11).background(.ultraThinMaterial, in: Capsule()).padding(.top, 54).padding(.horizontal, 20).transition(.move(edge: .top).combined(with: .opacity)).task(id: n) { try? await Task.sleep(nanoseconds: 3_200_000_000); withAnimation { e.note = nil } } } }
         .errorAlert($e.problem)
-        .onAppear { if fresh, !ProcessInfo.processInfo.arguments.contains("-nopicker") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if e.project.isEmpty { ask(.clips) } } } }
+        .onAppear { e.reopen(); if fresh, !ProcessInfo.processInfo.arguments.contains("-nopicker") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { if e.project.isEmpty { ask(.clips) } } } }
         .onDisappear { e.close(); Backup.afterEditing(); Sync.shared.touch(e.project.id) }
     }
     private func ask(_ p: Picking) { e.pause(); picking = p; picked = []; showPicker = true }

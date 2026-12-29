@@ -13,6 +13,9 @@ import SwiftUI
     @Published var tab = Tab.home
     @Published var open: Opening?
     @Published var cover: Cover?
+    /// Waits until the screen before it has really gone.
+    private var next: Opening?
+    func left() { reload(); if let n = next { next = nil; open = n } }
     @Published var find = ""
     @Published var busy: String?
     @Published var problem: String?
@@ -24,8 +27,7 @@ import SwiftUI
     func start(_ i: Intent = .none) { open = Opening(project: Project(name: Router.stamp()), intent: i) }
     /// Opens a project from inside another screen: that one has to leave first.
     func launch(_ p: Project, _ i: Intent = .none) {
-        let late = cover != nil; cover = nil
-        DispatchQueue.main.asyncAfter(deadline: .now() + (late ? 0.6 : 0)) { self.open = Opening(project: p, intent: i) }
+        if cover != nil { next = Opening(project: p, intent: i); cover = nil } else { open = Opening(project: p, intent: i) }
     }
     func resume(_ p: Project) { ProjectFile.tidy(p); open = Opening(project: p) }
     static func stamp() -> String { let f = DateFormatter(); f.dateFormat = "MMM d, HH:mm"; f.locale = Locale(identifier: "en_US"); return f.string(from: Date()) }
@@ -67,7 +69,7 @@ struct Shell: View {
         }
         .tint(.white).id(language).environmentObject(r)
         .fullScreenCover(item: $r.open, onDismiss: r.reload) { EditorView($0.project, intent: $0.intent) }
-        .fullScreenCover(item: $r.cover, onDismiss: r.reload) { c in
+        .fullScreenCover(item: $r.cover, onDismiss: r.left) { c in
             Group {
                 switch c {
                 case .template(let t): TemplateDetail(t: t)

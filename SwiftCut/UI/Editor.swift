@@ -42,6 +42,10 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
 
     init(_ p: Project, asleep: Bool = false) {
         project = p; self.asleep = asleep
+        listen()
+        refresh()
+    }
+    private func listen() {
         player.actionAtItemEnd = .pause
         watcher = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
             MainActor.assumeIsolated { guard let self, self.playing, !self.seeking else { return }; self.clock.t = min(t.seconds, self.project.duration) }
@@ -54,10 +58,12 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         c.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main).sink { [weak self] n in
             MainActor.assumeIsolated { if (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue { self?.pause() } }
         }.store(in: &watching)
-        refresh()
     }
+    private var closed = false
+    /// iOS can report a screen as gone and bring it back, for instance when it opens while another one is still leaving.
+    func reopen() { guard closed else { return }; closed = false; builtKey = ""; listen(); refresh() }
     func close() {
-        pause(); job?.cancel(); saver?.cancel()
+        guard !closed else { return }; closed = true; pause(); job?.cancel(); saver?.cancel()
         if let w = watcher { player.removeTimeObserver(w); watcher = nil }
         loading = nil; player.replaceCurrentItem(with: nil)
         watching = []

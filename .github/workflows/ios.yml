@@ -3,7 +3,7 @@ name: App
 on:
   push: { branches: [main, v2], paths-ignore: ["docs/**", "server/**", "supabase/**", "**.md"] }
   pull_request: { paths-ignore: ["docs/**", "server/**", "supabase/**", "**.md"] }
-  workflow_dispatch:
+  workflow_dispatch: { inputs: { only: { description: "One test, such as UITests/UITests/testVlog", required: false, default: "" } } }
 permissions: { contents: write }
 concurrency: { group: app, cancel-in-progress: true }
 jobs:
@@ -28,7 +28,7 @@ jobs:
         run: |
           say -o /tmp/say.wav --data-format=LEI16@16000 "Hello friends, welcome back to my little shop. [[slnc 1400]] Today I want to show you three things that I love. [[slnc 1200]] The first one is this blue dress, and it is made by hand." || true; ls -la /tmp/say.wav || true
           set -o pipefail
-          xcodebuild test-without-building -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build -resultBundlePath t.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|Executed|EXPORT|BEATS|VLOG|STAB|TRACK|NOISE|DUCK|ERASE|SKIN|LINK|AUTO|Fatal|crash" | tee -a out/result.txt
+          xcodebuild test-without-building -project SwiftCut.xcodeproj -scheme SwiftCut -destination "id=$SIM" -derivedDataPath build ${{ inputs.only && format('-only-testing:{0}', inputs.only) || '' }} -resultBundlePath t.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case.*(passed|failed)|Executed|EXPORT|BEATS|VLOG|STAB|TRACK|NOISE|DUCK|ERASE|SKIN|LINK|AUTO|Fatal|crash" | tee -a out/result.txt
       - name: Keep the results
         if: always()
         run: |
