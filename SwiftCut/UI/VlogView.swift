@@ -261,7 +261,7 @@ private struct VlogReview: View {
                 Button("Editor", action: edit).buttonStyle(BigButton(fill: Theme.raised, ink: Theme.text)).accessibilityIdentifier("vlogEdit")
                 Button("Export") { e.pause(); e.saveNow(); export() }.buttonStyle(BigButton()).accessibilityIdentifier("vlogExport")
             }.padding(.horizontal, 18).padding(.bottom, 10).disabled(m.thinking) }
-        }.onChange(of: typing) { _, v in if v { e.pause() } }.onDisappear { e.pause(); if mic.on { Task { _ = await mic.stop(e) } } }
+        }.onAppear { if !e.playing { e.seek(e.clock.t) } }.onChange(of: typing) { _, v in if v { e.pause() } }.onDisappear { e.pause(); if mic.on { Task { _ = await mic.stop(e) } } }
     }
     private func chip(_ s: String) -> some View { Text(s).font(.system(size: 13, weight: .medium)).padding(.horizontal, 13).frame(height: 36).background(Theme.raised, in: Capsule()).foregroundStyle(Theme.text) }
     private func send(_ s: String) { typing = false; Task { guard let c = await m.say(s), !c.isEmpty else { return }; text = ""; if c.contains(.newSong) { song(); let rest = c.filter { $0 != .newSong }; m.change(rest) } else { m.change(c) } } }

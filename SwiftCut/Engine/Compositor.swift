@@ -113,7 +113,7 @@ final class Scene {
             // Blurred at a quarter of the size: it looks the same and costs a fraction.
             let small = CGSize(width: size.width / 4, height: size.height / 4)
             let b = ImageWork.blur(Scene.put(img, Pose(scale: 1.08), small, fill: true), small.width * 0.045, crop: CGRect(origin: .zero, size: small))
-            let back = ImageWork.controls(b.transformed(by: CGAffineTransform(scaleX: 4, y: 4)).cropped(to: canvas), 0.9, 1, -0.12)
+            let back = ImageWork.controls(b.clampedToExtent().transformed(by: CGAffineTransform(scaleX: 4, y: 4)).cropped(to: canvas), 0.9, 1, -0.12)
             return front.composited(over: back.composited(over: black))
         }
         // Without a cut-out or a blend mode the clip carries its background with it, so transitions move the whole frame.

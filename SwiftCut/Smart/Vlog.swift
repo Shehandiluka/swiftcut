@@ -17,7 +17,7 @@ struct Vlog: Codable, Equatable {
         var icon: String { switch self { case .travel: return "airplane"; case .daily: return "sun.max"; case .energy: return "flame"; case .calm: return "leaf" } }
         /// How long an ordinary shot stays, in seconds.
         var shot: Double { switch self { case .travel: return 2.6; case .daily: return 2.3; case .energy: return 1.25; case .calm: return 3.8 } }
-        var rhythm: [Double] { switch self { case .travel: return [1.3, 0.8, 1, 0.7, 1.2]; case .daily: return [1.1, 0.9, 1]; case .energy: return [1.4, 0.7, 0.7, 1, 0.6]; case .calm: return [1.1, 1] } }
+        var rhythm: [Double] { switch self { case .travel: return [1.3, 0.8, 1, 0.7, 1.2]; case .daily: return [1.1, 0.9, 1]; case .energy: return [1.6, 0.8, 0.8, 1.15, 0.65]; case .calm: return [1.1, 1] } }
         var look: Look { switch self { case .travel: return .teal; case .daily: return .golden; case .energy: return .vivid; case .calm: return .film } }
         var joins: [TransitionKind] { switch self { case .travel: return [.warp, .dissolve, .whip]; case .daily: return [.dissolve, .slide]; case .energy: return [.whip, .flash, .zoom]; case .calm: return [.dissolve, .fadeBlack] } }
         /// Short accents: light, a mirrored picture, blur.

@@ -46,7 +46,7 @@ final class UITests: XCTestCase {
         tap("Stickers"); sleep(3); shot("30-stickers"); app.buttons["tab-Shapes"].tap(); sleep(2); shot("31-shapes"); app.buttons["tab-Party"].tap(); sleep(1); shot("32-emoji")
         app.buttons["tab-Sinhala"].tap(); app.buttons["එළකිරි!"].firstMatch.tap(); sleep(3); shot("33-sticker-added"); app.buttons["done"].tap()
         tap("Track"); sleep(2); shot("34-track"); app.buttons["done"].tap(); app.buttons["back"].tap()
-        sleep(1); shot("34b-back"); tap("Captions"); sleep(2); shot("34c-captions"); app.buttons["editCaptions"].tap(); sleep(2); shot("35-caption-list"); app.buttons["captionsDone"].tap(); sleep(1); app.buttons["done"].tap()
+        sleep(1); shot("34b-back"); tap("Captions"); sleep(2); if !app.buttons["editCaptions"].exists, app.buttons["done"].exists { app.buttons["done"].tap(); sleep(1); tap("Captions"); sleep(2) }; shot("34c-captions"); app.buttons["editCaptions"].tap(); sleep(2); shot("35-caption-list"); app.buttons["captionsDone"].tap(); sleep(1); app.buttons["done"].tap()
         tap("Canvas"); sleep(1); shot("36-canvas"); app.buttons["done"].tap()
         tap("Audio"); tap("Auto duck"); sleep(2); shot("37-duck")
     }
@@ -81,8 +81,8 @@ final class UITests: XCTestCase {
         for i in 1...4 { next.tap(); sleep(1); if i == 1 { app.buttons["දෙකම"].tap(); sleep(1) }; if i == 4 { sleep(1) }; shot("6\(i)-vlog-question") }
         next.tap(); sleep(1); app.textFields["vlogTitle"].tap(); app.textFields["vlogTitle"].typeText("Upcountry"); shot("65-vlog-words"); next.tap(); sleep(2); shot("66-vlog-making")
         XCTAssertTrue(app.buttons["vlogExport"].waitForExistence(timeout: 300)); sleep(4); shot("67-vlog-review")
-        app.buttons["16:9"].firstMatch.tap(); sleep(3); shot("68-vlog-wide"); app.buttons["9:16"].firstMatch.tap(); sleep(1)
+        app.buttons["16:9"].firstMatch.tap(); sleep(8); shot("68-vlog-wide"); app.buttons["9:16"].firstMatch.tap(); sleep(1)
         app.textFields["vlogAsk"].tap(); app.textFields["vlogAsk"].typeText("remove clip 2\n"); sleep(5); shot("69-vlog-changed"); XCTAssertTrue(app.buttons["vlogUndo"].exists)
-        app.buttons["vlogEdit"].tap(); XCTAssertTrue(app.buttons["Export"].waitForExistence(timeout: 30)); sleep(4); shot("69b-vlog-editor")
+        app.buttons["vlogEdit"].tap(); XCTAssertTrue(app.buttons["Export"].waitForExistence(timeout: 30)); sleep(12); shot("69b-vlog-editor")
     }
 }
