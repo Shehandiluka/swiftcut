@@ -11,6 +11,33 @@ struct Media: Codable, Equatable {
     var width: Double
     var height: Double
     var hasAudio: Bool
+    var hdr: Bool?
+}
+
+/// A value at a moment, for things that change over time besides the pose: volume and the strength of a look.
+struct Level: Codable, Equatable { var t: Double; var v: Double
+    static func value(_ keys: [Level]?, rest: Double, at t: Double) -> Double {
+        guard let k = keys, let first = k.first, let last = k.last else { return rest }
+        if t <= first.t { return first.v }; if t >= last.t { return last.v }
+        for i in 1..<k.count where t <= k[i].t { let f = (t - k[i - 1].t) / max(0.0001, k[i].t - k[i - 1].t); return k[i - 1].v + (k[i].v - k[i - 1].v) * f }
+        return last.v
+    }
+    static func set(_ keys: inout [Level]?, at t: Double, _ v: Double) {
+        var k = keys ?? []
+        if let i = k.firstIndex(where: { abs($0.t - t) < 0.05 }) { k[i].v = v } else { k.append(Level(t: t, v: v)); k.sort { $0.t < $1.t } }
+        keys = k
+    }
+    /// The part from `a` to `b`, with its own ends, starting from 0.
+    static func cut(_ keys: [Level]?, rest: Double, from a: Double, to b: Double) -> [Level]? {
+        guard let k = keys, !k.isEmpty else { return keys }
+        let inside = k.filter { $0.t > a + 0.05 && $0.t < b - 0.05 }.map { Level(t: $0.t - a, v: $0.v) }
+        return [Level(t: 0, v: value(k, rest: rest, at: a))] + inside + [Level(t: b - a, v: value(k, rest: rest, at: b))]
+    }
+}
+/// The part of the upright picture that is kept, in shares of its width and height.
+struct Crop: Codable, Equatable { var x = 0.0, y = 0.0, w = 1.0, h = 1.0
+    var isWhole: Bool { x < 0.001 && y < 0.001 && w > 0.999 && h > 0.999 }
+    var safe: Crop { let w = min(1, max(0.05, w)), h = min(1, max(0.05, h)); return Crop(x: min(1 - w, max(0, x)), y: min(1 - h, max(0, y)), w: w, h: h) }
 }
 
 struct Pose: Codable, Equatable {
@@ -152,7 +179,15 @@ struct Clip: Codable, Equatable, Identifiable {
     var sound: SoundWork?
     var stab: Stab?
     var retouch: Retouch?
+    var crop: Crop?
+    var volumeKeys: [Level]?      // over the clip's own time on the timeline
+    var lookKeys: [Level]?
 
+    /// The size of what is shown of the media: turned, then cropped.
+    var shown: CGSize {
+        let odd = quarterTurns % 2 != 0, w = odd ? media.height : media.width, h = odd ? media.width : media.height, c = crop?.safe ?? Crop()
+        return CGSize(width: w * c.w, height: h * c.h)
+    }
     static let curvePieces = 24
     func multiplier(_ f: Double) -> Double {
         guard curve.count > 1 else { return curve.first ?? 1 }
@@ -193,8 +228,11 @@ struct Clip: Codable, Equatable, Identifiable {
         if !keys.isEmpty {
             let mid = pose(at: t)
             a.keys = keys.filter { $0.t < t - 0.05 } + [Key(t: t, pose: mid)]
-            b.keys = [Key(t: 0, pose: mid)] + keys.filter { $0.t > t + 0.05 }.map { Key(t: $0.t - t, pose: $0.pose) }
+            b.keys = [Key(t: 0, pose: mid)] + keys.filter { $0.t > t + 0.05 }.map { Key(t: $0.t - t, pose: $0.pose, ease: $0.ease) }
         }
+        let whole = duration
+        a.volumeKeys = Level.cut(volumeKeys, rest: volume, from: 0, to: t); b.volumeKeys = Level.cut(volumeKeys, rest: volume, from: t, to: whole)
+        a.lookKeys = Level.cut(lookKeys, rest: lookAmount, from: 0, to: t); b.lookKeys = Level.cut(lookKeys, rest: lookAmount, from: t, to: whole)
         a.transition = Transition()
         return (a, b)
     }
@@ -237,6 +275,11 @@ struct TextItem: Codable, Equatable, Identifiable {
     var end: Double { start + duration }
 }
 
+/// What a sound is for. Decided when it is added, never by its name.
+enum AudioRole: String, Codable { case music, voice, effect, clip }
+/// Where a sound came from, which decides whether it may leave the phone inside a template.
+enum AudioOrigin: String, Codable { case bundled, library, imported, recorded, generated }
+
 struct AudioItem: Codable, Equatable, Identifiable {
     var id = UUID()
     var file: String
@@ -251,6 +294,15 @@ struct AudioItem: Codable, Equatable, Identifiable {
     var beats: [Double] = []      // in source seconds
     var sound: SoundWork?
     var auto: Bool?               // put there by One-tap edit
+    var role: AudioRole?
+    var origin: AudioOrigin?
+    var library: String?          // the catalogue's own id for it
+    var volumeKeys: [Level]?
+    var strong: [Double]?         // the first beat of each bar, in source seconds
+    var bpm: Double?
+    var sure: Double?             // how sure the analysis is, 0...1
+    /// Projects from before roles existed marked a voice-over by its name.
+    var isVoice: Bool { role.map { $0 == .voice } ?? (name == Voice.name) }
     var end: Double { start + duration }
 }
 
@@ -266,6 +318,10 @@ enum Aspect: String, Codable, CaseIterable {
     }
 }
 
+enum TrackKind: String, Codable, CaseIterable { case main, overlay, effect, text, audio }
+/// The template a project was made from, so its creator can be named and an update can be offered.
+struct TemplateOrigin: Codable, Equatable { var id: UUID; var version: Int; var code: String?; var creator: String? }
+
 struct Project: Codable, Equatable, Identifiable {
     var id = UUID()
     var name: String
@@ -278,6 +334,11 @@ struct Project: Codable, Equatable, Identifiable {
     var audios: [AudioItem] = []
     @Added var effects: [FxItem] = []
     var duck: Double?             // how far music drops while someone speaks, 0...1
+    var hiddenTracks: [TrackKind]?
+    var lockedTracks: [TrackKind]?
+    var from: TemplateOrigin?
+    func shows(_ k: TrackKind) -> Bool { hiddenTracks?.contains(k) != true }
+    func locked(_ k: TrackKind) -> Bool { lockedTracks?.contains(k) == true }
 
     struct Placed { var clip: Clip; var start: Double; var into: Transition?; var out: Transition?; var end: Double { start + clip.duration } }
 

@@ -1,79 +1,151 @@
 import AVFoundation
 import Foundation
 
-/// A project with holes: how long each clip lasts, what happens to it, the words and the music. No one's pictures are in it.
+/// A project with holes: how long each clip lasts, everything that happens to it, the words and the music. No one's pictures or recordings are in it.
+/// Written as `swiftcut.template/1`; the field-by-field description is in docs/product/template-format.md and spec/template.schema.json.
 struct Template: Codable, Identifiable, Equatable {
     struct Slot: Codable, Equatable {
+        enum Accepts: String, Codable { case any, photo, video }
         var length: Double
         var transition = Transition()
         var fx = Fx.none
         var look = Look.none
         var curve: [Double] = []
         var fill = true
+        /// The clip as it was edited, with everything but its media: place, keyframes, colour, masks, crop, speed, volume.
+        var clip: Clip?
+        var accepts: Accepts?
+        var label: String?
     }
+    struct Music: Codable, Equatable { var id: String; var start = 0.0, from = 0.0, duration: Double; var volume = 1.0, fadeIn = 0.0, fadeOut = 0.0; var volumeKeys: [Level]? }
+    static let schema = "swiftcut.template/1", blank = "-"
     var id = UUID()
     var name: String
     var aspect = Aspect.tall
     var background = "000000"
     var slots: [Slot]
     var texts: [TextItem] = []
-    var music: String?            // a bundled loop
-    var sound: Data?              // or its own soundtrack
+    var music: String?            // the catalogue's id of a track
+    var sound: Data?              // its own soundtrack: only ever in templates that stay on this phone
     var volume = 1.0
     var tint = "3E7CB1"
+    // Added in 2.0; templates from before read as version 1 without them.
+    var schema: String?
+    var version: Int?
+    var requires: [String]?
+    var overlays: [Slot]?         // each takes a picture of its own, after the main ones
+    var effects: [FxItem]?
+    var sounds: [Music]?          // library music with its exact placing; replaces `music`
+    var duck: Double?
+    var bpm: Double?
+    var categories: [String]?
+    var premium: Bool?
+    var creator: String?          // the handle of whoever published it
+    var code: String?
+    var note: String?
 
-    var length: Double {
-        var p = Project(name: ""); p.clips = slots.map(Template.empty); return p.duration
-    }
+    var length: Double { var p = Project(name: ""); p.clips = slots.map(Template.empty); return p.duration }
+    var places: Int { slots.count + (overlays?.count ?? 0) }
     static func empty(_ s: Slot) -> Clip {
-        var c = Clip(media: Media(file: "-", kind: .photo, duration: 0, width: 1, height: 1, hasAudio: false), sourceDuration: s.length)
+        var c = Clip(media: Media(file: blank, kind: .photo, duration: 0, width: 1, height: 1, hasAudio: false), sourceDuration: s.length)
         c.transition = s.transition; return c
     }
 
     // MARK: use
-    func project(with media: [Media], id: UUID) async throws -> Project {
-        var p = Project(name: name); p.id = id; p.aspect = aspect; p.background = background
-        for (i, s) in slots.enumerated() where !media.isEmpty {
-            let m = media[i % media.count]
-            p.clips.append(Template.fit(m, s, round: i / media.count))
+    func project(with media: [Media], id: UUID, song: URL? = nil, songName: String? = nil) async throws -> Project {
+        var p = Project(name: name); p.id = id; p.aspect = aspect; p.background = background; p.duck = duck; p.effects = (effects ?? []).map { var x = $0; x.id = UUID(); return x }
+        p.from = TemplateOrigin(id: self.id, version: version ?? 1, code: code, creator: creator)
+        if !media.isEmpty {
+            for (i, s) in slots.enumerated() { p.clips.append(Template.fit(media[i % media.count], s, round: i / media.count)) }
+            for (i, s) in (overlays ?? []).enumerated() { let n = slots.count + i; var c = Template.fit(media[n % media.count], s, round: n / media.count); c.start = s.clip?.start ?? 0; p.overlays.append(c) }
         }
         p.texts = texts.map { var t = $0; t.id = UUID(); return t }
         let len = p.mainEnd
-        var item: AudioItem?
-        if let d = sound {
+        if let u = song {
+            var a = try await Store.importAudio(u, name: songName ?? u.deletingPathExtension().lastPathComponent, into: id); a.duration = min(a.total, len); a.fadeOut = min(0.8, len / 4); p.audios = [a]
+        } else if let d = sound {
             let u = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
             try d.write(to: u); defer { try? FileManager.default.removeItem(at: u) }
-            item = try await Store.importAudio(u, name: name, into: id)
-        } else if let m = music, let u = try? await Library.shared.track(m) { item = try await Store.importAudio(u, name: Music.title(m), into: id) }
-        if var a = item { a.duration = min(a.total, len); a.volume = volume; a.fadeOut = min(0.8, len / 4); p.audios = [a] }
+            var a = try await Store.importAudio(u, name: name, into: id); a.duration = min(a.total, len); a.volume = volume; a.fadeOut = min(0.8, len / 4); p.audios = [a]
+        } else if let all = sounds {
+            for m in all {
+                guard let u = try? await Library.shared.track(m.id) else { continue }
+                var a = try await Store.importAudio(u, name: SwiftCut.Music.title(m.id), into: id, origin: SwiftCut.Music.origin(m.id), library: m.id)
+                a.start = m.start; a.sourceStart = min(m.from, max(0, a.total - 0.2)); a.duration = min(m.duration, a.total - a.sourceStart); a.volume = m.volume; a.fadeIn = m.fadeIn; a.fadeOut = m.fadeOut; a.volumeKeys = m.volumeKeys; p.audios.append(a)
+            }
+        } else if let m = music, let u = try? await Library.shared.track(m) {
+            var a = try await Store.importAudio(u, name: SwiftCut.Music.title(m), into: id, origin: SwiftCut.Music.origin(m), library: m); a.duration = min(a.total, len); a.volume = volume; a.fadeOut = min(0.8, len / 4); p.audios = [a]
+        }
         return p
     }
     /// A video is cut to the slot, from a different place each time it is used again; one that is too short is slowed down.
     static func fit(_ m: Media, _ s: Slot, round: Int) -> Clip {
-        var c = Clip(media: m, sourceDuration: s.length)
-        c.fill = s.fill; c.fx = s.fx; c.look = s.look; c.transition = s.transition
-        guard m.kind == .video else { return c }
-        c.curve = s.curve; c.volume = 0
+        var c = s.clip ?? Clip(media: m, sourceDuration: s.length)
+        c.id = UUID(); c.media = m; c.sourceStart = 0; c.sound = nil; c.stab = nil
+        if s.clip == nil { c.fill = s.fill; c.fx = s.fx; c.look = s.look; c.sourceDuration = s.length }
+        c.transition = s.transition
+        guard m.kind == .video else { c.sourceDuration = s.length; c.speed = 1; c.curve = []; return c }
+        if s.clip == nil { c.curve = s.curve; c.volume = 0 } else if s.clip?.media.kind == .photo { c.speed = 1; c.curve = [] }
+        c.sourceDuration = s.length
         let per = c.duration / c.sourceDuration            // timeline seconds for each source second
         let need = s.length / per
         if need <= m.duration {
             c.sourceDuration = need
             c.sourceStart = min(Double(round) * need, m.duration - need)
-        } else { c.sourceDuration = m.duration; c.speed = max(0.1, m.duration * per / s.length) }
+        } else { c.sourceDuration = m.duration; c.speed = max(0.1, c.speed * m.duration * per / s.length) }
         return c
     }
 
     // MARK: make
     init(name: String, slots: [Slot]) { self.name = name; self.slots = slots }
-    static func from(_ p: Project) throws -> Template {
-        var t = Template(name: p.name, slots: p.clips.map { Slot(length: $0.duration, transition: $0.transition, fx: $0.fx, look: $0.look, curve: $0.media.kind == .video ? $0.curve : [], fill: $0.fill) })
-        t.aspect = p.aspect; t.background = p.background; t.texts = p.texts.filter { !$0.isCaption }
-        if let a = p.audios.first(where: { $0.name != Voice.name }) {
-            if let b = (Music.all + Library.shared.music).first(where: { $0.en == a.name }) { t.music = b.id } else { t.sound = try Data(contentsOf: Store.url(p.id, a.file)) }
-            t.volume = a.volume
-        }
-        return t
+    private static func slot(_ c: Clip) -> Slot {
+        var x = c; x.media = Media(file: blank, kind: c.media.kind, duration: 0, width: c.media.width, height: c.media.height, hasAudio: false); x.sound = nil; x.stab = nil; x.pro.grade.lut = nil; x.sourceStart = 0
+        return Slot(length: c.duration, transition: c.transition, fx: c.fx, look: c.look, curve: c.media.kind == .video ? c.curve : [], fill: c.fill, clip: x, accepts: .any)
     }
+    static func from(_ p: Project) throws -> Template {
+        var t = Template(name: p.name, slots: p.clips.map(slot))
+        t.schema = schema; t.version = 1; t.aspect = p.aspect; t.background = p.background; t.texts = p.texts.filter { !$0.isCaption }
+        if !p.overlays.isEmpty { t.overlays = p.overlays.map(slot) }
+        if !p.effects.isEmpty { t.effects = p.effects }
+        t.duck = p.duck
+        let songs = p.audios.filter { !$0.isVoice }
+        let known = songs.compactMap { a in a.library.map { Music(id: $0, start: a.start, from: a.sourceStart, duration: a.duration, volume: a.volume, fadeIn: a.fadeIn, fadeOut: a.fadeOut, volumeKeys: a.volumeKeys) } }
+        if !known.isEmpty { t.sounds = known; t.music = known[0].id; t.volume = known[0].volume }
+        else if let a = songs.first(where: { $0.role != .effect }) { t.sound = try Data(contentsOf: Store.url(p.id, a.sound?.file ?? a.file)); t.volume = a.volume }
+        t.bpm = songs.compactMap(\.bpm).first ?? known.first.flatMap { SwiftCut.Music.find($0.id)?.bpm }
+        t.requires = t.features; return t
+    }
+    /// What a template can't hold, said to the person instead of dropped in silence.
+    static func left(_ p: Project) -> [String] {
+        var o: [String] = []
+        if p.texts.contains(where: \.isCaption) { o.append(L("Captions (කතාව වෙනස් වෙන නිසා)", "Captions, because the speech will be different")) }
+        if p.audios.contains(where: \.isVoice) { o.append(L("ඔයාගේ කටහඬ", "Voice-overs")) }
+        let own = p.audios.filter { !$0.isVoice && $0.library == nil }
+        if own.count > 1 || (own.count == 1 && p.audios.contains { $0.library != nil }) { o.append(L("ඔයා දාපු සද්ද files", "Sounds from your own files")) }
+        if (p.clips + p.overlays).contains(where: { $0.pro.grade.lut != nil }) { o.append(L("LUT files", "LUT files")) }
+        if (p.clips + p.overlays).contains(where: { $0.stab != nil }) { o.append(L("Stabilize (වීඩියෝ එකට විශේෂයි)", "Stabilising, which belongs to each video")) }
+        if (p.clips + p.overlays).contains(where: { $0.sound != nil }) { o.append(L("Voice effects", "Voice effects")) }
+        return o
+    }
+    /// The form that may leave this phone: a recording inside it stays behind.
+    var shareable: Template { var t = self; t.sound = nil; t.schema = Template.schema; t.version = t.version ?? 1; t.requires = features; for i in t.texts.indices { t.texts[i].words = [] }; return t }
+
+    /// The names of the looks, effects and movements it needs, so an app without one of them can say so instead of getting it wrong.
+    var features: [String] {
+        var s = Set<String>()
+        for x in slots + (overlays ?? []) {
+            s.insert("look." + x.look.rawValue); s.insert("fx." + x.fx.rawValue); s.insert("transition." + x.transition.kind.rawValue)
+            if let c = x.clip { s.insert("look." + c.look.rawValue); s.insert("fx." + c.fx.rawValue); s.insert("blend." + c.blend.rawValue); s.insert("mask." + c.pro.mask.shape.rawValue) }
+        }
+        for e in effects ?? [] { s.insert("fx." + e.fx.rawValue) }
+        for t in texts { s.insert("font." + t.style.font); s.insert("text." + t.style.anim.rawValue); if let o = t.style.extra.out { s.insert("text." + o.rawValue) }; if let l = t.style.extra.loop { s.insert("loop." + l.rawValue) }; if let b = t.style.extra.badge { s.insert("badge." + b.rawValue) }; if let d = t.style.extra.drawn { s.insert("drawn." + d.rawValue) } }
+        return s.filter { !$0.hasSuffix(".none") && $0 != "blend.normal" }.sorted()
+    }
+    static let supported: Set<String> = {
+        var s = Set(Look.allCases.map { "look." + $0.rawValue }); s.formUnion(Fx.allCases.map { "fx." + $0.rawValue }); s.formUnion(TransitionKind.allCases.map { "transition." + $0.rawValue }); s.formUnion(Blend.allCases.map { "blend." + $0.rawValue }); s.formUnion(MaskShape.allCases.map { "mask." + $0.rawValue })
+        s.formUnion(TextAnim.allCases.map { "text." + $0.rawValue }); s.formUnion(LoopAnim.allCases.map { "loop." + $0.rawValue }); s.formUnion(Badge.allCases.map { "badge." + $0.rawValue }); s.formUnion(Drawn.allCases.map { "drawn." + $0.rawValue }); s.formUnion(TextDrawing.fonts.map { "font." + $0.id })
+        return s
+    }()
 
     /// Learns the rhythm of a finished video: where its cuts are, moved to the nearest beat.
     static func learn(from url: URL, keepSound: Bool, name: String, progress: @escaping (Double) -> Void) async throws -> Template {
@@ -84,7 +156,7 @@ struct Template: Codable, Identifiable, Equatable {
         let cuts = try findCuts(asset, track, total: total, progress: progress)
         var beats: [Double] = [], sound: Data?
         if try await !asset.loadTracks(withMediaType: .audio).isEmpty {
-            beats = Listen.beats(try await Listen.samples(url))
+            beats = try await BeatMap.of(url).onsets
             if keepSound {
                 let id = UUID(); defer { Store.delete(id) }
                 let a = try await Store.importAudio(url, name: name, into: id)
@@ -149,6 +221,7 @@ enum Music {
     static func find(_ id: String) -> Loop? { all.first { $0.id == id } ?? Library.shared.music.first { $0.id == id } }
     static func title(_ id: String) -> String { find(id)?.en ?? id }
     /// Bundled, or fetched from the library before.
+    static func origin(_ id: String) -> AudioOrigin { all.contains { $0.id == id } ? .bundled : .library }
     static func url(_ id: String) -> URL? { Bundle.main.url(forResource: id, withExtension: "m4a") ?? Library.saved(id) }
 }
 
@@ -168,14 +241,25 @@ enum TemplateStore {
     static func shareable(_ t: Template) -> URL? {
         let clean = t.name.components(separatedBy: CharacterSet(charactersIn: "/\\:")).joined()
         let u = FileManager.default.temporaryDirectory.appendingPathComponent((clean.isEmpty ? "template" : clean) + "." + ext)
-        guard let d = try? JSONEncoder().encode(t) else { return nil }
+        guard let d = try? JSONEncoder().encode(t.shareable) else { return nil }
         try? d.write(to: u); return u
     }
     /// Files come from other people, so every number is checked before anything uses it.
     static func read(_ u: URL) throws -> Template {
         let size = (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         guard size < 40_000_000 else { throw Store.ImportError.unreadable }
-        return try check(try JSONDecoder().decode(Template.self, from: Data(contentsOf: u)))
+        return try read(Data(contentsOf: u))
+    }
+    enum Failure: LocalizedError, Equatable { case newer
+        var errorDescription: String? { L("මේ template එකට SwiftCut අලුත් version එකක් ඕන. App එක update කරන්න.", "This template needs a newer SwiftCut. Update the app to use it.") }
+    }
+    /// The header is looked at before the rest, because an unknown effect would otherwise look like a broken file.
+    static func read(_ d: Data) throws -> Template {
+        struct Head: Decodable { var schema: String?; var requires: [String]? }
+        let h = try JSONDecoder().decode(Head.self, from: d)
+        if let s = h.schema, s != Template.schema { throw Failure.newer }
+        if let r = h.requires, !Template.supported.isSuperset(of: r) { throw Failure.newer }
+        return try check(try JSONDecoder().decode(Template.self, from: d))
     }
     static func check(_ t: Template) throws -> Template {
         func ok(_ v: Double, _ r: ClosedRange<Double>) -> Bool { v.isFinite && r.contains(v) }
@@ -184,6 +268,10 @@ enum TemplateStore {
               t.texts.allSatisfy({ x in x.text.count <= 2000 && ok(x.start, 0...7200) && ok(x.duration, 0.05...7200) && ok(x.style.size, 4...600) && ok(x.style.strokeWidth, 0...2)
                   && x.words.count <= 500 && x.keys.count <= 500 && ([x.pose] + x.keys.map(\.pose)).allSatisfy { ok($0.x, -5...5) && ok($0.y, -5...5) && ok($0.scale, 0...30) && ok($0.rotation, -36000...36000) } })
         else { throw Store.ImportError.unreadable }
+        guard (t.overlays?.count ?? 0) <= 100, (t.effects?.count ?? 0) <= 200, (t.sounds?.count ?? 0) <= 40, (t.version ?? 1) >= 1, (t.categories?.count ?? 0) <= 12 else { throw Store.ImportError.unreadable }
+        var p = Project(name: "check"); p.clips = t.slots.map { $0.clip ?? Template.empty($0) } + (t.overlays ?? []).map { $0.clip ?? Template.empty($0) }; p.texts = t.texts; p.effects = t.effects ?? []
+        guard ProjectFile.sane(p), p.clips.allSatisfy({ $0.keys.count <= 500 && ($0.volumeKeys?.count ?? 0) <= 500 && $0.media.file == Template.blank && $0.pro.grade.lut == nil && $0.pro.grade.curves.count == 4 && $0.pro.grade.hsl.count == 8 && $0.sound == nil && $0.stab == nil }),
+              (t.overlays ?? []).allSatisfy({ ok($0.length, 0.05...600) }), (t.sounds ?? []).allSatisfy({ $0.id.count < 60 && ok($0.start, 0...7200) && ok($0.from, 0...7200) && ok($0.duration, 0...7200) && ok($0.volume, 0...4) }) else { throw Store.ImportError.unreadable }
         return t
     }
 }

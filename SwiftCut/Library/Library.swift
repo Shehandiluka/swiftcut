@@ -18,8 +18,8 @@ final class Library: @unchecked Sendable {
     static let shared = Library()
     static let base = URL(string: "https://raw.githubusercontent.com/Shehandiluka/swiftcut/main/library/")!
     struct Index: Codable {
-        struct Song: Codable { var id: String, si: String, en: String, bpm: Double, mood: String }
-        struct Entry: Codable { var id: String, uuid: UUID, group: String }
+        struct Song: Codable { var id: String, si: String, en: String, bpm: Double, mood: String; var genre: String?, artist: String?, vocals: Bool?, seconds: Double?, sha256: String?, license: License?, added: String? }
+        struct Entry: Codable { var id: String, uuid: UUID, group: String; var version: Int?, sha256: String?, premium: Bool? }
         var music: [Song] = [], templates: [Entry] = [], voice: String?, link: String?
     }
     private let lock = NSLock(); private var index = Index()
@@ -41,7 +41,7 @@ final class Library: @unchecked Sendable {
     var groups: Set<String> { Set(now().templates.map(\.group)) }
     func shelf(_ id: UUID) -> String? { now().templates.first { $0.uuid == id }?.group }
     /// Where AI voices come from for people without a key of their own; empty until that service exists.
-    var voice: URL? { now().voice.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil } }
+    var voice: URL? { now().voice.flatMap(URL.init(string:)).flatMap { u in u.scheme == "https" && (u.host == "swiftlabslk.com" || u.host?.hasSuffix(".swiftlabslk.com") == true) ? u : nil } }
     var link: String { now().link.flatMap { $0.hasPrefix("https://") ? $0 : nil } ?? "https://shehandiluka.github.io/swiftcut/t/" }
 
     private func fetch(_ path: String, limit: Int) async throws -> Data {
@@ -51,22 +51,33 @@ final class Library: @unchecked Sendable {
         guard (a as? HTTPURLResponse)?.statusCode == 200, d.count < limit else { throw Captions.Failure.service("library") }
         return d
     }
+    /// Fetches a file whose fingerprint is written in the index, and refuses anything else.
+    private func fetch(_ path: String, limit: Int, sha256: String?) async throws -> Data {
+        let d = try await fetch(path, limit: limit)
+        if let s = sha256, Fingerprint.data(d) != s { throw Captions.Failure.service("library-hash") }
+        return d
+    }
+    func song(_ id: String) -> Index.Song? { now().music.first { $0.id == id } }
+    var songs: [Index.Song] { now().music }
     func refresh() async throws -> [Template] {
         let d = try await fetch("index.json", limit: 1_000_000), i = try Library.read(d)
         lock.withLock { index = i }; try? d.write(to: Library.dir.appendingPathComponent("index.json"))
         for e in i.templates {
             let f = Library.dir.appendingPathComponent(e.id + ".swiftcut")
-            if !FileManager.default.fileExists(atPath: f.path), let t = try? await fetch("templates/\(e.id).swiftcut", limit: 400_000) { try? t.write(to: f) }
+            // A template that was corrected has a new fingerprint, and is fetched again. The old copy stays until the new one has arrived whole.
+            let have = try? Data(contentsOf: f)
+            if have == nil || e.sha256.map({ $0 != Fingerprint.data(have!) }) == true, let t = try? await fetch("templates/\(e.id).swiftcut", limit: 400_000, sha256: e.sha256) { try? t.write(to: f, options: .atomic) }
         }
         return kept()
     }
     func kept() -> [Template] { now().templates.compactMap { try? TemplateStore.read(Library.dir.appendingPathComponent($0.id + ".swiftcut")) } }
+    static func clearMusic() { for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where f.pathExtension == "m4a" { try? FileManager.default.removeItem(at: f) } }
     static func saved(_ id: String) -> URL? { let u = dir.appendingPathComponent(Store.safeName(id + ".m4a")); return FileManager.default.fileExists(atPath: u.path) ? u : nil }
     /// A track's file, fetched the first time it is wanted.
     func track(_ id: String) async throws -> URL {
         if let u = Music.url(id) { return u }
-        guard now().music.contains(where: { $0.id == id }) else { throw Captions.Failure.service("library") }
-        let d = try await fetch("music/\(id).m4a", limit: 12_000_000), u = Library.dir.appendingPathComponent(id + ".m4a"); try d.write(to: u); return u
+        guard let s = song(id), s.license?.allows(.post) != false else { throw Captions.Failure.service("library") }
+        let d = try await fetch("music/\(id).m4a", limit: 12_000_000, sha256: s.sha256), u = Library.dir.appendingPathComponent(id + ".m4a"); try d.write(to: u); return u
     }
 }
 
@@ -78,8 +89,7 @@ enum TemplateLink {
     }
     /// A soundtrack of its own can't fit in a link; music from the app or the library is named instead.
     static func make(_ t: Template) throws -> URL {
-        var x = t; x.sound = nil
-        for i in x.texts.indices { x.texts[i].words = [] }
+        let x = t.schema == nil ? { var o = t; o.sound = nil; for i in o.texts.indices { o.texts[i].words = [] }; return o }() : t.shareable
         let d = try (JSONEncoder().encode(x) as NSData).compressed(using: .zlib) as Data, s = d.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
         guard s.count < limit, let u = URL(string: Library.shared.link + "#" + s) else { throw Failure.long }
         return u
@@ -88,7 +98,7 @@ enum TemplateLink {
     static func read(_ u: URL) throws -> Template {
         guard var s = u.fragment, s.count < limit * 2 else { throw Failure.broken }
         s = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/"); while s.count % 4 != 0 { s += "=" }
-        guard let d = Data(base64Encoded: s), let j = try? (d as NSData).decompressed(using: .zlib) as Data, j.count < 2_000_000, let t = try? JSONDecoder().decode(Template.self, from: j) else { throw Failure.broken }
-        return try TemplateStore.check(t)
+        guard let d = Data(base64Encoded: s), let j = try? (d as NSData).decompressed(using: .zlib) as Data, j.count < 2_000_000, j.first == UInt8(ascii: "{") else { throw Failure.broken }
+        do { return try TemplateStore.read(j) } catch let e as TemplateStore.Failure { throw e } catch { throw Failure.broken }
     }
 }

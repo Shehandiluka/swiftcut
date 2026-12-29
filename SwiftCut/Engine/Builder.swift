@@ -17,9 +17,9 @@ struct Built {
             return Scene.Layer(clip: c, start: start, length: c.duration, track: t?.0, orient: t?.1 ?? .identity,
                                photo: c.media.kind == .photo ? Store.url(p.id, c.media.file) : nil, lut: c.pro.grade.lut.map { Store.url(p.id, $0) }, stab: c.stab.map { Store.url(p.id, $0.file) }, into: into, out: out)
         }
-        let main = p.layout.map { layer($0.clip, $0.start, $0.into, $0.out) }
-        let over = p.overlays.map { layer($0, $0.start, nil, nil) }
-        let scene = Scene(main: main, overlays: over, texts: p.texts, effects: p.effects, background: p.background, best: best)
+        let main = p.shows(.main) ? p.layout.map { layer($0.clip, $0.start, $0.into, $0.out) } : []
+        let over = p.shows(.overlay) ? p.overlays.map { layer($0, $0.start, nil, nil) } : []
+        let scene = Scene(main: main, overlays: over, texts: p.shows(.text) ? p.texts : [], effects: p.shows(.effect) ? p.effects : [], background: p.background, best: best)
 
         var cuts = Set<CMTimeValue>([0, Builder.time(duration).value])
         for l in main + over { cuts.insert(Builder.time(l.start).value); cuts.insert(Builder.time(l.end).value) }
@@ -52,7 +52,7 @@ enum Builder {
         private var spoken: [URL: [Listen.Span]] = [:]
         func talk(_ u: URL) async -> [Listen.Span] {
             if let s = spoken[u] { return s }
-            let s = (try? await Listen.samples(u)).map(Listen.speech) ?? []; spoken[u] = s; return s
+            let s = (try? await Listen.speech(u)) ?? []; spoken[u] = s; return s
         }
         private var known: [URL: (AVURLAsset, Source)] = [:]
         func source(_ url: URL) async throws -> Source {
@@ -113,21 +113,21 @@ enum Builder {
 
         // Where someone speaks, on the timeline: music makes room for it.
         var talk: [Listen.Span] = []
-        if p.duck != nil, p.audios.contains(where: { $0.name != Voice.name }) {
+        if p.duck != nil, p.audios.contains(where: { !$0.isVoice }) {
             for (c, s) in p.layout.map({ ($0.clip, $0.start) }) + p.overlays.map({ ($0, $0.start) }) where c.media.kind == .video && c.media.hasAudio && c.volume > 0.02 {
                 let rate = c.duration / max(0.001, c.sourceDuration)
                 for x in await cache.talk(Store.url(p.id, c.sound?.file ?? c.media.file)) where x.end > c.sourceStart && x.start < c.sourceStart + c.sourceDuration {
                     talk.append(.init(start: s + max(0, x.start - c.sourceStart) * rate, end: s + min(c.sourceDuration, x.end - c.sourceStart) * rate))
                 }
             }
-            for a in p.audios where a.name == Voice.name && a.volume > 0.02 {
+            for a in p.audios where a.isVoice && a.volume > 0.02 {
                 for x in await cache.talk(Store.url(p.id, a.sound?.file ?? a.file)) where x.end > a.sourceStart && x.start < a.sourceStart + a.duration { talk.append(.init(start: a.start + max(0, x.start - a.sourceStart), end: a.start + min(a.duration, x.end - a.sourceStart))) }
             }
         }
 
         // Neighbouring clips go on alternate lanes so that they can overlap during a transition.
         var video: [Lane] = [], sound: [Lane] = []
-        for (i, item) in p.layout.enumerated() where item.clip.media.kind == .video {
+        for (i, item) in p.layout.enumerated() where item.clip.media.kind == .video && p.shows(.main) {
             let c = item.clip, src = try await cache.source(Store.url(p.id, c.media.file))
             if video.isEmpty { video = (0..<2).compactMap { _ in Lane(comp, .video) } }
             if let v = src.video, video.count == 2 {
@@ -140,10 +140,10 @@ enum Builder {
                 guard sound.count == 2 else { continue }
                 let lane = sound[i % 2]
                 try lane.add(a, heard.audioRange, clip: c, at: item.start)
-                ramp(lane.level, start: item.start, length: c.duration, volume: c.volume, fadeIn: item.into?.duration ?? 0, fadeOut: item.out?.duration ?? 0)
+                ramp(lane.level, start: item.start, length: c.duration, volume: c.volume, keys: c.volumeKeys, fadeIn: item.into?.duration ?? 0, fadeOut: item.out?.duration ?? 0)
             }
         }
-        for row in Project.lanes(p.overlays.filter { $0.media.kind == .video }, start: \.start, end: { $0.start + $0.duration }) {
+        for row in Project.lanes(p.overlays.filter { $0.media.kind == .video && p.shows(.overlay) }, start: \.start, end: { $0.start + $0.duration }) {
             var v: Lane?, s: Lane?
             for c in row {
                 let src = try await cache.source(Store.url(p.id, c.media.file))
@@ -154,11 +154,11 @@ enum Builder {
                 let heard = c.sound == nil ? src : try await cache.source(Store.url(p.id, c.sound!.file))
                 if let t = heard.audio {
                     if s == nil { s = Lane(comp, .audio); if let s { levels.append(s.level) } }
-                    if let s { try s.add(t, heard.audioRange, clip: c, at: c.start); ramp(s.level, start: c.start, length: c.duration, volume: c.volume, fadeIn: 0, fadeOut: 0) }
+                    if let s { try s.add(t, heard.audioRange, clip: c, at: c.start); ramp(s.level, start: c.start, length: c.duration, volume: c.volume, keys: c.volumeKeys, fadeIn: 0, fadeOut: 0) }
                 }
             }
         }
-        for row in Project.lanes(p.audios, start: \.start, end: \.end) {
+        for row in Project.lanes(p.shows(.audio) ? p.audios : [], start: \.start, end: \.end) {
             guard let lane = Lane(comp, .audio) else { continue }
             levels.append(lane.level)
             for a in row where a.start < duration {
@@ -166,17 +166,20 @@ enum Builder {
                 guard let t = src.audio else { continue }
                 let len = min(a.duration, duration - a.start)
                 try lane.add(t, src.audioRange, from: a.sourceStart, length: len, start: time(a.start), end: time(a.start + len))
-                if let d = p.duck, a.name != Voice.name, !talk.isEmpty {
-                    let e = AudioWork.envelope(start: a.start, length: len, volume: a.volume, fadeIn: a.fadeIn, fadeOut: a.fadeOut, talk: talk, dip: 1 - d)
-                    for (x, y) in zip(e, e.dropFirst()) where time(y.t) > time(x.t) { lane.level.setVolumeRamp(fromStartVolume: Float(x.v), toEndVolume: Float(y.v), timeRange: CMTimeRange(start: time(x.t), end: time(y.t))) }
-                } else { ramp(lane.level, start: a.start, length: len, volume: a.volume, fadeIn: a.fadeIn, fadeOut: a.fadeOut) }
+                if let d = p.duck, !a.isVoice, !talk.isEmpty {
+                    lay(AudioWork.envelope(start: a.start, length: len, volume: a.volume, fadeIn: a.fadeIn, fadeOut: a.fadeOut, talk: talk, dip: 1 - d, keys: a.volumeKeys), on: lane.level)
+                } else { ramp(lane.level, start: a.start, length: len, volume: a.volume, keys: a.volumeKeys, fadeIn: a.fadeIn, fadeOut: a.fadeOut) }
             }
         }
         let mix = AVMutableAudioMix(); mix.inputParameters = levels
         return Built(composition: comp, mix: mix, duration: duration, tracks: tracks)
     }
 
-    private static func ramp(_ l: AVMutableAudioMixInputParameters, start: Double, length: Double, volume: Double, fadeIn: Double, fadeOut: Double) {
+    private static func lay(_ e: [(t: Double, v: Double)], on l: AVMutableAudioMixInputParameters) {
+        for (x, y) in zip(e, e.dropFirst()) where time(y.t) > time(x.t) { l.setVolumeRamp(fromStartVolume: Float(x.v), toEndVolume: Float(y.v), timeRange: CMTimeRange(start: time(x.t), end: time(y.t))) }
+    }
+    private static func ramp(_ l: AVMutableAudioMixInputParameters, start: Double, length: Double, volume: Double, keys: [Level]? = nil, fadeIn: Double, fadeOut: Double) {
+        if let k = keys, !k.isEmpty { lay(AudioWork.envelope(start: start, length: length, volume: volume, fadeIn: fadeIn, fadeOut: fadeOut, talk: [], dip: 1, keys: k), on: l); return }
         let v = Float(volume), i = min(fadeIn, length / 2), o = min(fadeOut, length / 2)
         if i > 0.01 { l.setVolumeRamp(fromStartVolume: 0, toEndVolume: v, timeRange: CMTimeRange(start: time(start), end: time(start + i))) } else { l.setVolume(v, at: time(start)) }
         if o > 0.01 { l.setVolumeRamp(fromStartVolume: v, toEndVolume: 0, timeRange: CMTimeRange(start: time(start + length - o), end: time(start + length))) }
@@ -212,7 +215,7 @@ enum Exporter {
     /// All the sound of the project as one file, for captions.
     static func sound(_ p: Project, voiceOnly: Bool) async throws -> URL {
         var q = p; q.texts = []
-        if voiceOnly { q.audios = p.audios.filter { $0.name == Voice.name } }
+        if voiceOnly { q.audios = p.audios.filter { $0.isVoice } }
         let built = try await Builder.build(q)
         guard let ex = AVAssetExportSession(asset: built.composition, presetName: AVAssetExportPresetAppleM4A) else { throw CocoaError(.fileWriteUnknown) }
         let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")

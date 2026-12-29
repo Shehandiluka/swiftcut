@@ -251,12 +251,12 @@ private struct Sound: View {
                     g.fill(Path(ellipseIn: CGRect(x: (b - item.sourceStart) * scale - 2, y: size.height - 6, width: 4, height: 4)), with: .color(.white))
                 }
             }
-            Text(item.name == Voice.name ? L("මගේ කටහඬ", "Voice-over") : item.name).font(.system(size: 9, weight: .medium)).lineLimit(1).padding(.horizontal, 5).padding(.top, 2)
+            Text(item.isVoice ? L("මගේ කටහඬ", "Voice-over") : item.name).font(.system(size: 9, weight: .medium)).lineLimit(1).padding(.horizontal, 5).padding(.top, 2)
         }
         .task(id: item.file) {
             if let k = Sound.known[item.file] { wave = k; return }
             let u = url
-            let w = await Task.detached(priority: .utility) { () -> [Float] in guard let s = try? await Listen.samples(u) else { return [] }; return Listen.wave(s) }.value
+            let w = await Task.detached(priority: .utility) { () -> [Float] in (try? await Listen.wave(u)) ?? [] }.value
             Sound.known[item.file] = w; wave = w
         }
     }

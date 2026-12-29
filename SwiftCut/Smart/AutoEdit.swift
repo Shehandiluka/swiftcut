@@ -20,9 +20,8 @@ enum AutoEdit {
     /// The loud parts of a clip, in seconds from its start; nil when it isn't speech.
     static func talk(_ c: Clip, _ url: URL) async throws -> [Listen.Span]? {
         guard c.media.kind == .video, c.media.hasAudio, c.volume > 0.02 else { return nil }
-        let x = try await Listen.samples(url), a = max(0, Int(c.sourceStart * Listen.rate)), b = min(x.count, Int((c.sourceStart + c.sourceDuration) * Listen.rate))
-        guard b - a > Int(Listen.rate) else { return nil }
-        let y = Array(x[a..<b]); return speaks(y) ? Listen.speech(y) : nil
+        let y = try await Listen.samples(url, from: c.sourceStart, length: min(120, c.sourceDuration)); guard y.count > Int(Listen.rate), speaks(y) else { return nil }
+        return try await Listen.speech(url, from: c.sourceStart, length: c.sourceDuration)
     }
     /// Asks the phone's own sound classifier; the simple listener below only decides when that isn't available.
     static func speaks(_ x: [Float]) -> Bool {
@@ -156,8 +155,8 @@ extension Editor {
                 } catch is CancellationError { throw CancellationError() } catch { trouble = error.localizedDescription }
             }
             if o.music, let u = Music.url(o.vibe.music) {
-                var a = try await Store.importAudio(u, name: Music.title(o.vibe.music), into: id); let len = q.mainEnd
-                q.audios.removeAll { $0.name != Voice.name && $0.auto == true }
+                var a = try await Store.importAudio(u, name: Music.title(o.vibe.music), into: id, origin: Music.origin(o.vibe.music), library: o.vibe.music); let len = q.mainEnd
+                q.audios.removeAll { !$0.isVoice && $0.auto == true }
                 a.auto = true; a.volume = made.1 ? 0.35 : 0.9; var at = 0.0
                 while at < len - 0.3 { var b = a; b.id = UUID(); b.start = at; b.duration = min(a.total, len - at); if at + a.total >= len { b.fadeOut = min(1, b.duration / 3) }; q.audios.append(b); at += a.total }
                 if made.1 { q.duck = 0.6 }

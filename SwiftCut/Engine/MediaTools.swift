@@ -114,6 +114,7 @@ final class Thumbs {
 /// Everything that listens to sound: waveforms, beats and where someone is speaking.
 enum Listen {
     static let rate = 16000.0
+    /// The whole sound at once. Only for short things: use `stream`, `levels` or `speech(url)` for anything a person can choose.
     static func samples(_ url: URL) async throws -> [Float] {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return [] }
@@ -162,8 +163,9 @@ enum Listen {
     }
     struct Span: Equatable { var start: Double; var end: Double; var length: Double { end - start } }
     /// Where someone is speaking.
-    static func speech(_ x: [Float]) -> [Span] {
-        let dt = 0.03, l = levels(x, step: Int(rate * dt))
+    static func speech(_ x: [Float]) -> [Span] { speech(levels: levels(x, step: speechStep)) }
+    static func speech(levels l: [Float]) -> [Span] {
+        let dt = 0.03
         guard !l.isEmpty else { return [] }
         let sorted = l.sorted(), floor = sorted[l.count / 10], loud = sorted[min(l.count - 1, l.count * 95 / 100)]
         guard loud > 0.004 else { return [] }

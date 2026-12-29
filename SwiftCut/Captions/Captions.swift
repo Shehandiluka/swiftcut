@@ -167,6 +167,7 @@ enum Fixes {
 enum Speech {
     struct Piece { var text: String; var span: Listen.Span? }
     static func transcribe(_ wav: Data, language: Captions.Language, length: Double) async throws -> [Piece] {
+        try await Consent.need(.speech)
         if let key = Secret.read(), !key.isEmpty { return pieces(try await gemini(wav, language, key), length: length) }
         return [Piece(text: try await server(wav, language))]
     }
@@ -184,15 +185,17 @@ enum Speech {
 
     /// Swift Labs' own speech service, the one Swift Akuru uses. No key is stored in the app.
     private static func server(_ wav: Data, _ lang: Captions.Language) async throws -> String {
-        let j = try await call("voice", ["audio": wav.base64EncodedString(), "mime": "audio/wav", "target": lang.rawValue, "targetName": lang.english])
+        let j = try await call("voice", for: .speech, ["audio": wav.base64EncodedString(), "mime": "audio/wav", "target": lang.rawValue, "targetName": lang.english])
         return (j["transcript"] as? String) ?? (j["translation"] as? String) ?? ""
     }
 
-    static func call(_ path: String, _ body: [String: Any]) async throws -> [String: Any] {
+    /// Every request to Swift Labs' own AI address passes here, and none leaves without the person's yes.
+    static func call(_ path: String, for purpose: Consent.Purpose, _ body: [String: Any]) async throws -> [String: Any] {
+        try await Consent.need(purpose)
         let d = UserDefaults.standard
         let id = d.string(forKey: "installId") ?? { let v = UUID().uuidString; d.set(v, forKey: "installId"); return v }()
         var b = body; b["installId"] = id
-        return try await post(URL(string: "https://swiftakuru-chat.shehandsandeep.workers.dev/v1/app/" + path)!, [:], b)
+        return try await post(await Services.shared.ai(path), [:], b)
     }
 
     private static func gemini(_ wav: Data, _ lang: Captions.Language, _ key: String) async throws -> String {

@@ -161,7 +161,7 @@ final class SmartTests: XCTestCase {
     }
     func testBackup() throws {
         let box = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true); try FileManager.default.createDirectory(at: box, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: box); Backup.forget() }
-        var p = Project(name: "keep me"); p.id = id; p.clips = [Clip(media: try photo(1), sourceDuration: 3)]; Store.save(p)
+        var p = Project(name: "keep me"); p.id = id; p.clips = [Clip(media: try photo(1), sourceDuration: 3)]; try Store.save(p)
         try Backup.choose(box); XCTAssertGreaterThan(try Backup.run(), 0); XCTAssertEqual(try Backup.restore(), 0)
         Store.delete(id); XCTAssertEqual(try Backup.restore(), 1); let q = try XCTUnwrap(Store.all().first { $0.id == id }); XCTAssertEqual(q.name, "keep me"); XCTAssertTrue(FileManager.default.fileExists(atPath: Store.url(id, q.clips[0].media.file).path))
     }

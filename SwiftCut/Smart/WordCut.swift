@@ -39,7 +39,7 @@ extension Project {
         effects = effects.compactMap { x in var f = x; let s = moved(x.start), e = moved(x.end); guard e - s > 0.1 else { return nil }; f.start = s; f.duration = e - s; return f }
         var sounds: [AudioItem] = []
         for x in audios {
-            if x.name != Voice.name && x.duration > 4 { var m = x; if m.start >= b { m.start -= gone }; sounds.append(m); continue }      // music
+            if !x.isVoice && x.duration > 4 { var m = x; if m.start >= b { m.start -= gone }; sounds.append(m); continue }      // music
             if x.end <= a { sounds.append(x); continue }
             if x.start >= b { var y = x; y.start -= gone; sounds.append(y); continue }
             if x.start < a - 0.05 { var h = x; h.duration = a - x.start; h.fadeOut = 0; sounds.append(h) }

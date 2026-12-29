@@ -90,12 +90,18 @@ final class Scene {
             img = img.transformed(by: CGAffineTransform(translationX: -img.extent.minX, y: -img.extent.minY))
         }
         if c.flipped { img = img.transformed(by: CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: img.extent.width, ty: 0)) }
-        if let r = c.retouch { img = Face.retouch(img, r) }
-        if c.cutout { img = ImageWork.cutout(img, photo: l.photo.map { "\($0.lastPathComponent)-\(c.quarterTurns)-\(c.flipped)" }, best: best) }
+        let source = l.photo == nil ? c.sourceStart + c.sourceOffset(at: min(max(0, t - l.start), l.length)) : 0
+        let seen = "\(c.media.file)-\(c.quarterTurns)-\(c.flipped)-\(c.stab?.strength ?? 0)"
+        if let r = c.retouch { img = Face.retouch(img, r, faces: Face.find(img, key: seen, at: source, exact: best)) }
+        if c.cutout { img = ImageWork.cutout(img, key: seen, at: source, photo: l.photo != nil, best: best) }
+        if let k = c.crop?.safe, !k.isWhole {
+            let e = img.extent, box = CGRect(x: e.minX + e.width * k.x, y: e.minY + e.height * (1 - k.y - k.h), width: e.width * k.w, height: e.height * k.h)
+            img = img.cropped(to: box).transformed(by: CGAffineTransform(translationX: -box.minX, y: -box.minY))
+        }
         if let k = c.chroma { img = ImageWork.chroma(img, k) }
         img = ImageWork.adjust(img, c.adjust)
         img = ImageWork.grade(img, c.pro.grade, lut: l.lut.flatMap(Lut.load))
-        img = ImageWork.look(img, c.look, c.lookAmount)
+        img = ImageWork.look(img, c.look, Level.value(c.lookKeys, rest: c.lookAmount, at: t - l.start))
         img = ImageWork.fx(img, c.fx, t: t - l.start, length: l.length, amount: c.pro.fxAmount)
         return ImageWork.mask(img, c.pro.mask)
     }

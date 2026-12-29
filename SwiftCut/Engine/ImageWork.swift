@@ -236,16 +236,19 @@ enum ImageWork {
     }
 
     // MARK: background removal, on the phone
-    private static let photoMasks = NSCache<NSString, CIImage>()
-    static func cutout(_ img: CIImage, photo: String?, best: Bool) -> CIImage {
-        if let p = photo, let m = photoMasks.object(forKey: p as NSString) { return masked(img, m) }
+    /// Masks already found, by clip and moment, so scrubbing and replaying don't ask Vision again. Small grey pictures, about 40 MB at most.
+    private static let masks: NSCache<NSString, CIImage> = { let c = NSCache<NSString, CIImage>(); c.totalCostLimit = 40_000_000; return c }()
+    static func cutout(_ img: CIImage, key: String, at source: Double, photo: Bool, best: Bool) -> CIImage {
+        // The preview shares one mask between frames closer than a thirtieth of a second; the export looks at every frame.
+        let k = "\(key)@\(photo ? 0 : best ? Int((source * 1000).rounded()) : Int((source * 30).rounded()))-\(best || photo)" as NSString
+        if let m = masks.object(forKey: k) { return masked(img, m) }
         let req = VNGeneratePersonSegmentationRequest()
-        req.qualityLevel = photo != nil || best ? .accurate : .balanced
+        req.qualityLevel = photo || best ? .accurate : .balanced
         req.outputPixelFormat = kCVPixelFormatType_OneComponent8
         try? VNImageRequestHandler(ciImage: img).perform([req])
         guard let b = req.results?.first?.pixelBuffer else { return img }
         let m = CIImage(cvPixelBuffer: b)
-        if let p = photo { photoMasks.setObject(m, forKey: p as NSString) }
+        if photo || !best { masks.setObject(m, forKey: k, cost: CVPixelBufferGetDataSize(b)) }
         return masked(img, m)
     }
     private static func masked(_ img: CIImage, _ mask: CIImage) -> CIImage {

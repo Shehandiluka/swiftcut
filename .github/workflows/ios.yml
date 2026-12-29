@@ -1,7 +1,8 @@
 # Builds the app on a GitHub Mac, runs the tests on a simulator and puts pictures and results on the ci-out branch.
 name: App
 on:
-  push: { branches: [main], paths-ignore: ["library/**", "docs/**", "server/**", "**.md"] }
+  push: { branches: [main, v2], paths-ignore: ["docs/**", "server/**", "supabase/**", "**.md"] }
+  pull_request: { paths-ignore: ["docs/**", "server/**", "supabase/**", "**.md"] }
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: app, cancel-in-progress: true }

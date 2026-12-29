@@ -21,7 +21,11 @@ struct PanelView: View {
     }
     private var height: CGFloat {
         switch panel {
-        case .look, .fx, .transition, .style, .captions, .music, .sfx, .adjust, .speed, .words, .stickers, .ask, .speak: return 296
+        case .music: return 420
+        case .crop: return 280
+        case .beats, .tracks: return 262
+        case .arrange: return 206
+        case .look, .fx, .transition, .style, .captions, .sfx, .adjust, .speed, .words, .stickers, .ask, .speak: return 296
         case .stab, .track: return 176
         case .erase: return 180
         case .auto: return 276
@@ -37,14 +41,17 @@ struct PanelView: View {
         case .speed: return "Speed"; case .volume: return "Volume"; case .look: return "Filters"; case .adjust: return "Adjust"; case .fx: return "Effects"; case .cutout: return "Cutout"; case .blend: return "Blend"; case .place: return "Position"
         case .transition: return "Transition"; case .canvas: return "Canvas"; case .words: return "Edit text"; case .style: return "Text style"; case .captions: return "Auto captions"; case .music: return "Music"; case .sfx: return "Sound FX"; case .fade: return "Fade"; case .mask: return "Mask"; case .chroma: return "Chroma key"; case .stickers: return "Stickers"; case .track: return "Track"; case .stab: return "Stabilize"; case .voice: return "Voice"
         case .auto: return "One-tap edit"; case .ask: return "Ask"; case .speak: return "AI voice"; case .translate: return "Translate captions"; case .retouch: return "Retouch"; case .erase: return "Remove object"
+        case .crop: return "Crop"; case .arrange: return "Arrange"; case .tracks: return "Tracks"; case .beats: return "Beat sync"
         }
     }
     @ViewBuilder private var content: some View {
         switch panel {
         case .speed: SpeedPanel()
-        case .volume: pad {
-            if let c = e.clip { Slide("Level", c.volume, 0...2, percent: true, rest: 1) { v in e.liveClip { $0.volume = v } } }
-            if let a = e.audio { Slide("Level", a.volume, 0...2, percent: true, rest: 1) { v in e.liveAudio { $0.volume = v } } } }
+        case .volume: VolumePanel()
+        case .crop: CropPanel()
+        case .arrange: ArrangePanel()
+        case .tracks: TracksPanel()
+        case .beats: BeatPanel(close: close)
         case .fade: pad { if let a = e.audio {
             Slide("Fade in", a.fadeIn, 0...5, unit: "s", rest: 0) { v in e.liveAudio { $0.fadeIn = v } }
             Slide("Fade out", a.fadeOut, 0...5, unit: "s", rest: 0) { v in e.liveAudio { $0.fadeOut = v } } } }
@@ -248,7 +255,7 @@ private struct LookPanel: View {
                         }.padding(.horizontal, 18)
                     }
                 }.frame(height: 108)
-                if c.look != .none { Slide("Intensity", c.lookAmount, 0...1, percent: true) { v in e.liveClip { $0.lookAmount = v } }.padding(.horizontal, 18) }
+                if c.look != .none { LookStrength(clock: e.clock).padding(.horizontal, 18) }
                 HStack { Spacer(); Button("Apply to all clips") { let l = c.look, a = c.lookAmount; e.edit { p in for i in p.clips.indices { p.clips[i].look = l; p.clips[i].lookAmount = a } }; e.note = L("Clips ඔක්කොටම දැම්මා", "Applied to every clip") }.font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.quiet) }.padding(.horizontal, 18)
             }
         }
@@ -705,7 +712,7 @@ private struct CaptionPanel: View {
                     }
                     PresetStrip(now: style) { s in preset = Captions.styles.first { $0.style == s }?.id ?? "Focus" }
                     VStack(spacing: 8) {
-                        if e.project.audios.contains(where: { $0.name != Voice.name }) { Toggle(L("සින්දු ignore කරන්න", "Ignore music"), isOn: $voiceOnly).font(.system(size: 13)).foregroundStyle(Theme.quiet).tint(Theme.accent).onAppear { voiceOnly = true } }
+                        if e.project.audios.contains(where: { !$0.isVoice }) { Toggle(L("සින්දු ignore කරන්න", "Ignore music"), isOn: $voiceOnly).font(.system(size: 13)).foregroundStyle(Theme.quiet).tint(Theme.accent).onAppear { voiceOnly = true } }
                         HStack(spacing: 8) {
                             if e.project.texts.contains(where: \.isCaption) { Button("Edit all") { list() }.buttonStyle(BigButton(fill: Theme.raised, ink: Theme.text)).accessibilityIdentifier("editCaptions") }
                             Button(L("Captions හදන්න", "Generate captions")) { make() }.buttonStyle(BigButton()).accessibilityIdentifier("makeCaptions")
@@ -730,62 +737,6 @@ private struct CaptionPanel: View {
 }
 
 // MARK: sound
-@MainActor private final class Listener: ObservableObject {
-    @Published var now: String?
-    private var p: AVAudioPlayer?
-    func toggle(_ id: String, _ u: URL) {
-        if now == id { stop(); return }
-        try? AVAudioSession.sharedInstance().setCategory(.playback); p = try? AVAudioPlayer(contentsOf: u); p?.play(); now = id
-        let q = p; Task { try? await Task.sleep(nanoseconds: UInt64((q?.duration ?? 0) * 1e9)); if self.p === q { self.now = nil } }
-    }
-    func stop() { p?.stop(); p = nil; now = nil }
-}
-private struct SoundRow: View {
-    let name: String, detail: String, on: Bool, play: () -> Void, add: () -> Void
-    var body: some View {
-        HStack(spacing: 12) {
-            Button(action: play) { Image(systemName: on ? "pause.fill" : "play.fill").font(.system(size: 13)).frame(width: 38, height: 38).background(Theme.raised, in: RoundedRectangle(cornerRadius: 9, style: .continuous)) }.buttonStyle(Press()).accessibilityLabel(L("අහන්න", "Listen"))
-            VStack(alignment: .leading, spacing: 2) { Text(name).font(.system(size: 14, weight: .medium)); if !detail.isEmpty { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.quiet) } }
-            Spacer()
-            Button(action: add) { Image(systemName: "plus").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 32, height: 32).background(.white, in: Circle()) }.buttonStyle(Press()).accessibilityLabel(L("එකතු කරන්න", "Add"))
-        }.frame(height: 50)
-    }
-}
-private struct MusicPanel: View {
-    @EnvironmentObject var e: Editor
-    let close: () -> Void
-    @StateObject private var ear = Listener()
-    @State private var files = false
-    @State private var video = false
-    @State private var item: PhotosPickerItem?
-    @State private var fetching: String?
-    @StateObject private var library = LibraryStore()
-    var body: some View {
-        ScrollView { LazyVStack(spacing: 4) {
-            HStack(spacing: 8) { source("From Files", "folder") { files = true }; source("From a video", "film") { video = true } }.padding(.bottom, 4)
-            ForEach(Music.all) { m in SoundRow(name: m.en, detail: "\(Int(m.bpm)) BPM", on: ear.now == m.id, play: { if let u = Music.url(m.id) { e.pause(); ear.toggle(m.id, u) } }) { if let u = Music.url(m.id) { Task { await bringIn(u, m.en) } } } }
-            ForEach(Library.shared.moods, id: \.0) { mood, songs in
-                Text(mood).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
-                ForEach(songs) { m in online(m) }
-            }
-            if library.loading { ProgressView().tint(.white).padding() } else if library.failed { Text(L("Online music ගන්න බැරි වුණා. Internet බලන්න.", "The online music couldn't be loaded. Check your connection.")).font(.system(size: 12)).foregroundStyle(Theme.quiet).padding(.vertical, 10) }
-        }.padding(.horizontal, 18).padding(.bottom, 12) }
-        .onDisappear { ear.stop() }.task { await library.load() }
-        .fileImporter(isPresented: $files, allowedContentTypes: [.audio]) { r in
-            guard case .success(let u) = r else { return }
-            Task { let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }; await bringIn(u, u.deletingPathExtension().lastPathComponent) }
-        }
-        .photosPicker(isPresented: $video, selection: $item, matching: .videos)
-        .onChange(of: item) { _, i in
-            guard let i else { return }
-            Task { defer { item = nil }; guard let f = try? await i.loadTransferable(type: PickedFile.self) else { e.problem = Store.ImportError.unreadable.localizedDescription; return }; defer { f.discard() }; await bringIn(f.url, L("වීඩියෝ සද්දය", "Video sound")) }
-        }
-    }
-    private func online(_ m: Loop) -> some View { SoundRow(name: m.en, detail: fetching == m.id ? L("Download වෙනවා…", "Downloading…") : "\(Int(m.bpm)) BPM", on: ear.now == m.id, play: { get(m) { u in e.pause(); ear.toggle(m.id, u) } }) { get(m) { u in Task { await bringIn(u, m.en) } } } }
-    private func get(_ m: Loop, _ f: @escaping (URL) -> Void) { fetching = m.id; Task { defer { fetching = nil }; do { f(try await Library.shared.track(m.id)) } catch { e.problem = error.localizedDescription } } }
-    private func source(_ n: String, _ i: String, _ a: @escaping () -> Void) -> some View { Button(action: a) { Label(n, systemImage: i).font(.system(size: 13, weight: .medium)).frame(maxWidth: .infinity, minHeight: 42).background(Theme.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous)) }.buttonStyle(Press()) }
-    private func bringIn(_ u: URL, _ n: String) async { ear.stop(); do { e.addAudio(try await Store.importAudio(u, name: n, into: e.project.id)); close() } catch { e.problem = error.localizedDescription } }
-}
 private struct SfxPanel: View {
     @EnvironmentObject var e: Editor
     let close: () -> Void
@@ -794,7 +745,7 @@ private struct SfxPanel: View {
     var body: some View {
         ScrollView { VStack(spacing: 4) { ForEach(SfxPanel.all, id: \.0) { id, n in
             let u = Bundle.main.url(forResource: "sfx-" + id, withExtension: "m4a")
-            SoundRow(name: n, detail: "", on: ear.now == id, play: { if let u { e.pause(); ear.toggle(id, u) } }) { if let u { Task { ear.stop(); do { e.addAudio(try await Store.importAudio(u, name: n, into: e.project.id)); close() } catch { e.problem = error.localizedDescription } } } }
+            SoundRow(name: n, detail: "", on: ear.now == id, play: { if let u { e.pause(); ear.toggle(id, u) } }) { if let u { Task { ear.stop(); do { e.addAudio(try await Store.importAudio(u, name: n, into: e.project.id, role: .effect, origin: .bundled)); close() } catch { e.problem = error.localizedDescription } } } }
         } }.padding(.horizontal, 18).padding(.bottom, 12) }.onDisappear { ear.stop() }
     }
 }

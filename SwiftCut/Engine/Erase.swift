@@ -8,7 +8,7 @@ enum Eraser {
 
     /// A box on the canvas as a box on the clip's own frames, before the camera's rotation is applied. Both in shares, y down.
     static func onFrame(_ box: CGRect, clip c: Clip, at local: Double, canvas: CGSize, natural: CGSize, orient: CGAffineTransform) -> CGRect {
-        let odd = c.quarterTurns % 2 != 0, mw = odd ? c.media.height : c.media.width, mh = odd ? c.media.width : c.media.height, p = c.pose(at: local)
+        let mw = Double(c.shown.width), mh = Double(c.shown.height), cut = c.crop?.safe ?? Crop(), p = c.pose(at: local)
         let a: Double = Double(canvas.width) / max(1, mw), b: Double = Double(canvas.height) / max(1, mh), k: Double = (c.fill ? max(a, b) : min(a, b)) * p.scale, r: Double = -p.rotation * Double.pi / 180
         let shown = CGRect(origin: .zero, size: natural).applying(orient), back = orient.inverted()
         func point(_ q: CGPoint) -> CGPoint {
@@ -16,6 +16,7 @@ enum Eraser {
             let dx: Double = (Double(q.x) - 0.5 - p.x) * cw, dy: Double = (Double(q.y) - 0.5 - p.y) * ch
             let rx: Double = dx * co - dy * si, ry: Double = dx * si + dy * co
             var x: Double = rx / k / mw, y: Double = ry / k / mh
+            x = cut.x + (x + 0.5) * cut.w - 0.5; y = cut.y + (y + 0.5) * cut.h - 0.5
             if c.flipped { x = -x }
             for _ in 0..<((4 - c.quarterTurns % 4) % 4) { let o = x; x = -y; y = o }        // turns the rest of the way round, back to upright
             let ux: CGFloat = shown.minX + CGFloat(x + 0.5) * shown.width, uy: CGFloat = shown.minY + CGFloat(y + 0.5) * shown.height, up = CGPoint(x: ux, y: uy).applying(back)

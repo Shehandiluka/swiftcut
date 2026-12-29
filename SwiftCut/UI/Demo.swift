@@ -9,7 +9,7 @@ enum Demo {
         if a.contains("-english") { UserDefaults.standard.set("en", forKey: "language") } else if a.contains("-sinhala") { UserDefaults.standard.set("si", forKey: "language") }
         guard a.contains("-demo") else { return }
         try? FileManager.default.removeItem(at: Store.projects)
-        project = try? make(); if let p = project { Store.save(p) }
+        project = try? make(); if let p = project { try? Store.save(p) }
         #endif
     }
     #if DEBUG

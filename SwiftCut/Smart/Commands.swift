@@ -179,7 +179,7 @@ extension Editor {
             case .speed(let v): edit { p in each(&p) { if $0.media.kind == .video { $0.speed = v; $0.curve = [] } } }
             case .volume(let v): edit { p in each(&p) { $0.volume = v } }
             case .mute: edit { p in each(&p) { $0.volume = 0 } }
-            case .music(let v): edit { p in for i in p.audios.indices where p.audios[i].name != Voice.name { p.audios[i].volume = v } }
+            case .music(let v): edit { p in for i in p.audios.indices where !p.audios[i].isVoice { p.audios[i].volume = v } }
             case .look(let l): edit { p in each(&p) { $0.look = l; $0.lookAmount = 1 } }
             case .bright(let v): edit { p in each(&p) { $0.adjust.brightness = min(1, max(-1, $0.adjust.brightness + v)) } }
             case .contrast(let v): edit { p in each(&p) { $0.adjust.contrast = min(1, max(-1, $0.adjust.contrast + v)) } }
@@ -205,7 +205,7 @@ extension Editor {
             case .cutout: edit { p in each(&p) { $0.cutout = true } }
             case .blurBack: edit { $0.background = "blur" }
             case .aspect(let a): edit { $0.aspect = a }
-            case .song(let s): if let u = Music.url(s), let a = try? await Store.importAudio(u, name: Music.title(s), into: project.id) { edit { p in p.audios.removeAll { $0.name != Voice.name && $0.start < 0.5 && $0.duration > 4 }; var b = a; b.duration = min(a.total, max(1, p.mainEnd)); b.volume = 0.6; b.fadeOut = 0.6; p.audios.append(b) } }
+            case .song(let s): if let u = Music.url(s), let a = try? await Store.importAudio(u, name: Music.title(s), into: project.id, origin: Music.origin(s), library: s) { edit { p in p.audios.removeAll { !$0.isVoice && $0.start < 0.5 && $0.duration > 4 }; var b = a; b.duration = min(a.total, max(1, p.mainEnd)); b.volume = 0.6; b.fadeOut = 0.6; p.audios.append(b) } }
             case .transition(let t): edit { p in for i in p.clips.indices.dropLast() { p.clips[i].transition = Transition(kind: t, duration: 0.5) } }
             case .effect(let f): pick = .none; addEffect(f)
             case .auto: autoEdit(.init()); await idle()
@@ -219,7 +219,7 @@ extension Editor {
     // MARK: words
     func quickCaptions(_ l: Captions.Language) async {
         slowly(L("Captions හදනවා…", "Writing the captions…")) { tell in
-            let t = try await Captions.make(self.project, language: l, style: Captions.styles[0].style, perLine: 3, voiceOnly: self.project.audios.contains { $0.name != Voice.name }, progress: tell)
+            let t = try await Captions.make(self.project, language: l, style: Captions.styles[0].style, perLine: 3, voiceOnly: self.project.audios.contains { !$0.isVoice }, progress: tell)
             try Task.checkCancellation(); self.setCaptions(t)
         }
         await idle()
@@ -242,7 +242,7 @@ extension Editor {
         slowly(L("කටහඬ හදනවා…", "Making the voice…")) { _ in
             self.busyValue = nil
             let u = try await Cloud.speak(s, as: who, tone); defer { try? FileManager.default.removeItem(at: u) }
-            var a = try await Store.importAudio(u, name: Voice.name, into: id); a.start = at
+            var a = try await Store.importAudio(u, name: Voice.name, into: id, role: .voice, origin: .generated); a.start = at
             let heard = Listen.speech(try await Listen.samples(u)); try Task.checkCancellation()
             self.edit { p in
                 p.audios.append(a)

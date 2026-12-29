@@ -8,6 +8,15 @@ enum Face {
     /// What is known about one face, in shares of the picture, y up.
     struct Marks { var box: CGRect; var outline: [CGPoint] = []; var holes: [[CGPoint]] = []; var eyes: [[CGPoint]] = [] }
 
+    private final class Kept { let m: [Marks]; init(_ m: [Marks]) { self.m = m } }
+    private static let known: NSCache<NSString, Kept> = { let c = NSCache<NSString, Kept>(); c.countLimit = 900; return c }()
+    /// Faces move little between frames: the preview looks fifteen times a second and remembers; the export looks at every frame.
+    static func find(_ img: CIImage, key: String, at source: Double, exact: Bool) -> [Marks] {
+        if exact { return find(img) }
+        let k = "\(key)@\(Int((source * 15).rounded()))" as NSString
+        if let h = known.object(forKey: k) { return h.m }
+        let m = find(img); known.setObject(Kept(m), forKey: k); return m
+    }
     static func find(_ img: CIImage) -> [Marks] {
         let r = VNDetectFaceLandmarksRequest(), k = min(1, 640 / max(img.extent.width, img.extent.height))
         try? VNImageRequestHandler(ciImage: img.transformed(by: CGAffineTransform(scaleX: k, y: k))).perform([r])

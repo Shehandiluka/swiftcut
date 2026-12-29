@@ -67,7 +67,7 @@ struct AdView: View {
                 let m = try await bring(l, into: id) { _ in }
                 if cut { step = L("පසුබිම අයින් කරනවා…", "Removing backgrounds…") }
                 let c = cut ? await Ad.cutouts(m, id: id) : []; step = L("Ad එක හදනවා…", "Making the ad…")
-                let p = try await a.project(m, cuts: c, id: id); Store.save(p); step = nil; done(p)
+                let p = try await a.project(m, cuts: c, id: id); try Store.save(p); step = nil; done(p)
             } catch { Store.delete(id); step = nil; problem = error.localizedDescription }
         }
     }

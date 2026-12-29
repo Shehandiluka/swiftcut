@@ -95,7 +95,7 @@ struct Ad: Equatable {
         say(c[2], s + 0.4, long + 0.35, y: -0.06, size: 78, font: "SCRound")
         say(phone, s + 0.65, long + 0.1, y: 0.09, size: 116, font: "SCHeavy", ink: style.popInk, anim: .pop, wide: 14) { $0.style.extra.badge = .pill; $0.style.background = style.pop; $0.style.extra.loop = .beat }
         say(c[3], s + 0.9, long - 0.15, y: 0.24, size: 82, font: "SCRound")
-        if let u = Music.url(style.music) { var a = try await Store.importAudio(u, name: Music.title(style.music), into: id); a.duration = min(a.total, p.mainEnd); a.volume = 0.8; a.fadeOut = 0.8; p.audios = [a] }
+        if let u = Music.url(style.music) { var a = try await Store.importAudio(u, name: Music.title(style.music), into: id, origin: Music.origin(style.music), library: style.music); a.duration = min(a.total, p.mainEnd); a.volume = 0.8; a.fadeOut = 0.8; p.audios = [a] }
         return p
     }
     /// A plain coloured wall with light falling on it.

@@ -13,12 +13,12 @@ enum Cloud {
         }
     }
     static func translate(_ s: String, to l: Captions.Language) async throws -> String {
-        let j = try await Speech.call("translate", ["text": s, "target": l.rawValue, "targetName": l.english])
+        let j = try await Speech.call("translate", for: .text, ["text": s, "target": l.rawValue, "targetName": l.english])
         guard let t = (j["translation"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { throw Failure.empty }
         return t
     }
     static func ask(_ s: String) async throws -> String {
-        let j = try await Speech.call("ai", ["action": "ask", "text": String(s.prefix(2900))])
+        let j = try await Speech.call("ai", for: .text, ["action": "ask", "text": String(s.prefix(2900))])
         guard let t = (j["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { throw Failure.empty }
         return t
     }
@@ -37,14 +37,19 @@ enum Cloud {
             }
         }
     }
-    static var canSpeak: Bool { !(Secret.read() ?? "").isEmpty || Library.shared.voice != nil }
+    static var canSpeak: Bool { !(Secret.read() ?? "").isEmpty || Library.shared.voice != nil || Services.shared.has(.voice) }
 
     /// Reads the words aloud and writes them to a sound file.
     static func speak(_ s: String, as who: String, _ tone: Tone) async throws -> URL {
+        try await Consent.need(.voice)
         let data: Data
         if let key = Secret.read(), !key.isEmpty { data = try await gemini(s, who, tone, key) }
         else if let u = Library.shared.voice {
             let j = try await Speech.post(u, [:], ["text": s, "voice": who, "style": tone.style, "installId": UserDefaults.standard.string(forKey: "installId") ?? UUID().uuidString])
+            guard let d = (j["audio"] as? String).flatMap({ Data(base64Encoded: $0) }) else { throw Failure.empty }
+            data = d
+        } else if Services.shared.has(.voice) {
+            let j = try await Speech.call("speak", for: .voice, ["text": s, "voice": who, "style": tone.style])
             guard let d = (j["audio"] as? String).flatMap({ Data(base64Encoded: $0) }) else { throw Failure.empty }
             data = d
         } else { throw Failure.needsKey }

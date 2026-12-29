@@ -16,23 +16,20 @@ enum Store {
     }
     static func url(_ project: UUID, _ file: String) -> URL { folder(project).appendingPathComponent(safeName(file)) }
 
-    static func save(_ p: Project) {
-        let dir = folder(p.id)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        if let d = try? JSONEncoder().encode(p) { try? d.write(to: dir.appendingPathComponent("project.json"), options: .atomic) }
-    }
-    static func all() -> [Project] {
+    // Saving, reading and recovering live in ProjectFile.swift.
+    static func save(_ p: Project) throws { try ProjectFile.write(p, in: folder(p.id)) }
+    /// Every project that opens. `entries()` also tells about the ones that don't.
+    static func all() -> [Project] { entries().compactMap { if case .ready(let p) = $0.state { return p }; return nil }.sorted { $0.modified > $1.modified } }
+    static func entries() -> [ProjectFile.Entry] {
         let dirs = (try? FileManager.default.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)) ?? []
-        return dirs.compactMap { d in
-            guard let data = try? Data(contentsOf: d.appendingPathComponent("project.json")) else { return nil }
-            return try? JSONDecoder().decode(Project.self, from: data)
-        }.sorted { $0.modified > $1.modified }
+        return dirs.compactMap(ProjectFile.entry)
     }
     static func delete(_ id: UUID) { try? FileManager.default.removeItem(at: folder(id)) }
-    static func duplicate(_ p: Project) -> Project {
+    static func duplicate(_ p: Project) throws -> Project {
         var q = p; q.id = UUID(); q.name += " 2"; q.modified = Date()
-        try? FileManager.default.copyItem(at: folder(p.id), to: folder(q.id))
-        save(q); return q
+        try Space.need(Space.size(of: folder(p.id)))
+        try FileManager.default.copyItem(at: folder(p.id), to: folder(q.id))
+        try save(q); return q
     }
 
     enum ImportError: LocalizedError {
@@ -45,6 +42,7 @@ enum Store {
         try FileManager.default.createDirectory(at: folder(project), withIntermediateDirectories: true)
         let ext = src.pathExtension.lowercased()
         if let type = UTType(filenameExtension: ext), type.conforms(to: .image) { return try importImage(src, into: project) }
+        try Space.need(Space.size(of: src))
         let name = UUID().uuidString + "." + (ext.isEmpty ? "mov" : ext)
         let dst = url(project, name)
         try FileManager.default.copyItem(at: src, to: dst)
@@ -54,7 +52,8 @@ enum Store {
             let (size, tf, range) = try await v.load(.naturalSize, .preferredTransform, .timeRange)
             let r = CGRect(origin: .zero, size: size).applying(tf)
             let sound = try await !a.loadTracks(withMediaType: .audio).isEmpty
-            return Media(file: name, kind: .video, duration: range.duration.seconds, width: abs(r.width), height: abs(r.height), hasAudio: sound)
+            let hdr = v.hasMediaCharacteristic(.containsHDRVideo)
+            return Media(file: name, kind: .video, duration: range.duration.seconds, width: abs(r.width), height: abs(r.height), hasAudio: sound, hdr: hdr ? true : nil)
         } catch { try? FileManager.default.removeItem(at: dst); throw ImportError.unreadable }
     }
 
@@ -72,7 +71,7 @@ enum Store {
     }
 
     /// Music, a voice recording, or the sound of a video.
-    static func importAudio(_ src: URL, name: String, into project: UUID) async throws -> AudioItem {
+    static func importAudio(_ src: URL, name: String, into project: UUID, role: AudioRole = .music, origin: AudioOrigin = .imported, library: String? = nil) async throws -> AudioItem {
         try FileManager.default.createDirectory(at: folder(project), withIntermediateDirectories: true)
         let asset = AVURLAsset(url: src)
         guard try await !asset.loadTracks(withMediaType: .audio).isEmpty else { throw ImportError.unreadable }
@@ -88,7 +87,7 @@ enum Store {
             try FileManager.default.copyItem(at: src, to: url(project, file))
         }
         let d = try await AVURLAsset(url: url(project, file)).load(.duration).seconds
-        return AudioItem(file: file, name: name, total: d, duration: d)
+        var item = AudioItem(file: file, name: name, total: d, duration: d); item.role = role; item.origin = origin; item.library = library; return item
     }
 }
 

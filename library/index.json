@@ -5,163 +5,490 @@
    "si": "නියොන්",
    "en": "Neon run",
    "bpm": 124.0,
-   "mood": "Energy"
+   "mood": "Energy",
+   "sha256": "14d9ee45643acd05e8726605c094922976f71d6371551687ad2484ce8046a190",
+   "seconds": 41.2,
+   "genre": "Electronic",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "street",
    "si": "පාරේ",
    "en": "Street",
    "bpm": 92.0,
-   "mood": "Energy"
+   "mood": "Energy",
+   "sha256": "9c271080854c16d8412b9aef95ac311b7948b488a2e6aad2cde22d8395bc456b",
+   "seconds": 54.7,
+   "genre": "Electronic",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "gym",
    "si": "ජිම්",
    "en": "Push it",
    "bpm": 132.0,
-   "mood": "Energy"
+   "mood": "Energy",
+   "sha256": "0cfc014fd9e2d4912110510f0cd96277fce388f04bebb7b01a11d18b1799dfee",
+   "seconds": 38.9,
+   "genre": "Electronic",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "rain-tea",
    "si": "වැස්සයි තේයි",
    "en": "Rain and tea",
    "bpm": 78.0,
-   "mood": "Chill"
+   "mood": "Chill",
+   "sha256": "b067dc2b0067a859a5290aede234727e8ff0aa17b9ed42852e9746dbd0581bd8",
+   "seconds": 64.0,
+   "genre": "Lo-fi",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "sunday",
    "si": "ඉරිදා",
    "en": "Slow Sunday",
    "bpm": 86.0,
-   "mood": "Chill"
+   "mood": "Chill",
+   "sha256": "b96852cbdc49a6b53ac29902eb2aa74490eacb2422c11147f41786ec04eb8e03",
+   "seconds": 58.3,
+   "genre": "Lo-fi",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "lagoon",
    "si": "කලපුව",
    "en": "Lagoon",
    "bpm": 100.0,
-   "mood": "Chill"
+   "mood": "Chill",
+   "sha256": "ddebf25127e7b8bc6cc33ff84c68041ffb373d03810496f214273397044bb45b",
+   "seconds": 50.5,
+   "genre": "Lo-fi",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "kandy",
    "si": "පෙරහැර",
    "en": "Perahera",
    "bpm": 112.0,
-   "mood": "Festive"
+   "mood": "Festive",
+   "sha256": "f3f1beca7dc80feeaf93c4d74cf44b7d135bebf303a46706a5b75d98a91ea97b",
+   "seconds": 45.4,
+   "genre": "Sri Lankan",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "avurudu",
    "si": "අවුරුදු",
    "en": "Avurudu",
    "bpm": 128.0,
-   "mood": "Festive"
+   "mood": "Festive",
+   "sha256": "d66e3d754c2c0aa06bb14f83f62b47cdb80e3200a2869f27d715b5471c60857e",
+   "seconds": 40.0,
+   "genre": "Sri Lankan",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "wedding",
    "si": "මඟුල",
    "en": "Poruwa",
    "bpm": 74.0,
-   "mood": "Festive"
+   "mood": "Festive",
+   "sha256": "a5bf97399998ab49d9e87dca948093f6969a23f7a1337588cfb3fab0be4cc53f",
+   "seconds": 67.4,
+   "genre": "Sri Lankan",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "kingdom",
    "si": "රජදහන",
    "en": "Kingdom",
    "bpm": 80.0,
-   "mood": "Cinematic"
+   "mood": "Cinematic",
+   "sha256": "774fcb2c3050e733d0f38a805d3461063ce1260413dd8268a450c04bf2ba1f23",
+   "seconds": 62.5,
+   "genre": "Cinematic",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "sunrise",
    "si": "හිරු එළිය",
    "en": "First light",
    "bpm": 90.0,
-   "mood": "Cinematic"
+   "mood": "Cinematic",
+   "sha256": "2aebcf80573c7a6f4e9ff7a2b6eeff571a37dd424330137bf6d53fcb47470ec8",
+   "seconds": 55.8,
+   "genre": "Cinematic",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "shopfront",
    "si": "කඩපිල",
    "en": "Shopfront",
    "bpm": 116.0,
-   "mood": "Business"
+   "mood": "Business",
+   "sha256": "69d7a99308d1abecbe77790f27166187ac746027ec626a4379b41b0225770f11",
+   "seconds": 43.9,
+   "genre": "Upbeat",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   },
   {
    "id": "fresh",
    "si": "නැවුම්",
    "en": "Fresh",
    "bpm": 104.0,
-   "mood": "Business"
+   "mood": "Business",
+   "sha256": "1f9c73217258248fe8263a6791069c847ad7939c37dde93c6ae2d3eff6625007",
+   "seconds": 48.7,
+   "genre": "Upbeat",
+   "artist": "Swift Labs",
+   "vocals": false,
+   "license": {
+    "kind": "owned",
+    "rights": {
+     "composition": true,
+     "master": true,
+     "sync": true,
+     "performers": true
+    },
+    "uses": [
+     "post",
+     "ads",
+     "template"
+    ],
+    "territories": [
+     "*"
+    ],
+    "holder": "Swift Labs"
+   }
   }
  ],
  "templates": [
   {
    "id": "new-stock",
    "uuid": "B73B09D7-A56E-5F12-A129-BB5221F9B01D",
-   "group": "Business"
+   "group": "Business",
+   "version": 1,
+   "sha256": "899449915ded537253cd3e1cb3c68055e6b191e88088e67cc10f861460d847a3"
   },
   {
    "id": "flash-sale",
    "uuid": "EA45550C-3F3D-5509-B373-129B347EA84F",
-   "group": "Business"
+   "group": "Business",
+   "version": 1,
+   "sha256": "7b4216d9c762770cc1c10794092d9f72046634a846c9be48c3835a76f3fe0624"
   },
   {
    "id": "menu-today",
    "uuid": "5142A2EC-78E0-59D1-A081-21457445CC15",
-   "group": "Business"
+   "group": "Business",
+   "version": 1,
+   "sha256": "427e55f34816d43aeff2bc569ae576971de8000939d20f12d753f9a31b83974c"
   },
   {
    "id": "salon",
    "uuid": "C6451D83-C252-519D-99C5-61A04309E0BC",
-   "group": "Business"
+   "group": "Business",
+   "version": 1,
+   "sha256": "4a7c23ef75a96205d4afdf5001decabb116adc62610555f5853bc9a523565621"
   },
   {
    "id": "road-trip",
    "uuid": "B91856D8-0AF6-52EB-A7F1-5D17C95E9545",
-   "group": "Travel"
+   "group": "Travel",
+   "version": 1,
+   "sha256": "91799d4c1203eb0a06848f4142285d24e84b1435ea6fc48862b478852361557f"
   },
   {
    "id": "sea-day",
    "uuid": "1D6FFB7E-2B63-5447-B05B-9D64FCF054C5",
-   "group": "Travel"
+   "group": "Travel",
+   "version": 1,
+   "sha256": "75db16c65b11ae0fdb236219ff9f0f47b414d8c2be2ad36b761fa291d22da4a5"
   },
   {
    "id": "top-of-hill",
    "uuid": "0DD12DAB-1A53-5F1D-8355-71472C577C1E",
-   "group": "Travel"
+   "group": "Travel",
+   "version": 1,
+   "sha256": "f654ac57806070647f54b6ed9b78a6ff5798ee7db4041371704edd98b05ddc19"
   },
   {
    "id": "perahera",
    "uuid": "2438B636-D6D6-5922-A7FE-4173A26C5308",
-   "group": "Festive"
+   "group": "Festive",
+   "version": 1,
+   "sha256": "eff593403cd1109abaccb8ac914afb46f8e88793cf7006c60bbb34670db72f0a"
   },
   {
    "id": "avurudu-day",
    "uuid": "E28B4571-E41F-51B0-BD18-122853C9FD73",
-   "group": "Festive"
+   "group": "Festive",
+   "version": 1,
+   "sha256": "027e0c2660b534d404f315f24eab2b4fd2ceb61384683fb60efa2768dfd224be"
   },
   {
    "id": "poruwa",
    "uuid": "9C7ABD3A-49C9-5D6E-A1F8-F7800B6B495F",
-   "group": "Love"
+   "group": "Love",
+   "version": 1,
+   "sha256": "aec5a69dfdab02bbe17eed18ca320d7c16e21297e1b44c5bc0d8988ce3707beb"
   },
   {
    "id": "missing-you",
    "uuid": "73229FEC-6237-5B74-9E4A-90DA03B60A04",
-   "group": "Love"
+   "group": "Love",
+   "version": 1,
+   "sha256": "e871b95c61ada824e348f60ccf83ed1361f0d6c0939a1c949cffb4e09d80c7c0"
   },
   {
    "id": "street-style",
    "uuid": "58DBD0DB-509E-5969-A31D-4E84557A6B38",
-   "group": "Energy"
+   "group": "Energy",
+   "version": 1,
+   "sha256": "0212f8c573dce536e052405f4670f78847327a7b2ae038111c5a20e6c20fe72e"
   },
   {
    "id": "workout",
    "uuid": "1A6C5579-45EB-5481-A1E8-96E0671D4143",
-   "group": "Energy"
+   "group": "Energy",
+   "version": 1,
+   "sha256": "0c93fb3613308118a08de9528b3eb5ebba94e1e23e3d363b0c3b417599324fbb"
   },
   {
    "id": "king-story",
    "uuid": "3F59FB63-B334-58C3-B93A-B1C33586C5B5",
-   "group": "Cinematic"
+   "group": "Cinematic",
+   "version": 1,
+   "sha256": "bc92a6d770af718075d971c4bc7b7411e641ebc62b55f07912140a81a7b19747"
   }
  ],
  "link": "https://shehandiluka.github.io/swiftcut/t/"

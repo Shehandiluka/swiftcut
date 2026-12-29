@@ -28,6 +28,12 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     private var watcher: Any?, ended: AnyCancellable?
     private var seeking = false, wanted: Double?
     private var saver: Task<Void, Never>?
+    enum Saving: Equatable { case saved, saving, failed(String) }
+    @Published private(set) var saving = Saving.saved
+    private var watching: [AnyCancellable] = []
+    /// Previews are drawn at this width. "Sharp" costs more battery; the phone goes back to the lighter one by itself when it is hot.
+    private var previewWidth: CGFloat { let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue; return !hot && UserDefaults.standard.bool(forKey: "sharpPreview") ? 1080 : 540 }
+    private var previewRate: Int32 { let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.fair.rawValue; return !hot && UserDefaults.standard.bool(forKey: "smoothPreview") ? 60 : 30 }
 
     init(_ p: Project) {
         project = p
@@ -38,13 +44,19 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         ended = NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification).receive(on: DispatchQueue.main).sink { [weak self] n in
             MainActor.assumeIsolated { guard let self, (n.object as? AVPlayerItem) === self.player.currentItem else { return }; self.playing = false; self.clock.t = self.project.duration }
         }
+        let c = NotificationCenter.default
+        c.publisher(for: UIApplication.willResignActiveNotification).receive(on: DispatchQueue.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.saveNow() } }.store(in: &watching)
+        c.publisher(for: AVAudioSession.interruptionNotification).receive(on: DispatchQueue.main).sink { [weak self] n in
+            MainActor.assumeIsolated { if (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue { self?.pause() } }
+        }.store(in: &watching)
         refresh()
     }
     func close() {
         pause(); job?.cancel(); saver?.cancel()
         if let w = watcher { player.removeTimeObserver(w); watcher = nil }
         player.replaceCurrentItem(with: nil)
-        if project.isEmpty && undos.isEmpty { Store.delete(project.id) } else { Store.save(project) }
+        watching = []
+        if project.isEmpty && undos.isEmpty { Store.delete(project.id) } else { saveNow() }
     }
 
     // MARK: changing the project
@@ -65,9 +77,26 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         if !exists(pick) { pick = .none }
         if clock.t > project.duration { seek(project.duration) }
         project.modified = Date()
-        let p = project
-        saver?.cancel(); saver = Task.detached(priority: .utility) { try? await Task.sleep(nanoseconds: 400_000_000); if !Task.isCancelled { Store.save(p) } }
+        saver?.cancel(); saving = .saving
+        saver = Task { [weak self] in try? await Task.sleep(nanoseconds: 400_000_000); if !Task.isCancelled { await self?.save(tries: 3) } }
     }
+    /// Writes away from the main thread. When it doesn't work it is tried again after a moment, and then the person is told; the edit itself stays open and safe in memory.
+    private func save(tries: Int) async {
+        let p = project
+        for n in 1...tries {
+            let trouble: String? = await Task.detached(priority: .utility) { do { try Store.save(p); return nil } catch { return error.localizedDescription } }.value
+            guard let trouble else { if p == project { saving = .saved }; return }
+            if n == tries { saving = .failed(trouble); problem = trouble; return }
+            try? await Task.sleep(nanoseconds: UInt64(n) * 700_000_000); if Task.isCancelled { return }
+        }
+    }
+    func retrySave() { saver?.cancel(); saving = .saving; saver = Task { await save(tries: 2) } }
+    /// Used when the app or the editor is about to go away: there is no later.
+    func saveNow() {
+        guard saving != .saved || !undos.isEmpty else { return }
+        saver?.cancel(); do { try Store.save(project); saving = .saved } catch { saving = .failed(error.localizedDescription); SaveTrouble.shared.report(project, error) }
+    }
+    func redraw() { builtKey = ""; refresh() }
     private func exists(_ s: Pick) -> Bool {
         switch s {
         case .none: return true
@@ -82,13 +111,13 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     // MARK: preview
     /// What the media tracks depend on. When only looks change, the picture alone is redrawn, which is instant.
     private func key(_ p: Project) -> String {
-        func k(_ c: Clip) -> String { "\(c.id)\(c.start)|\(c.sourceStart)|\(c.sourceDuration)|\(c.speed)|\(c.curve)|\(c.volume)|\(c.transition)|\(c.sound?.file ?? "")" }
-        let a = p.audios.map { "\($0.id)\($0.start)|\($0.sourceStart)|\($0.duration)|\($0.volume)|\($0.fadeIn)|\($0.fadeOut)|\($0.sound?.file ?? "")" }
-        return (p.clips.map(k) + ["#"] + p.overlays.map(k) + a + ["\(p.duration)|\(p.duck ?? -1)"]).joined(separator: ";")
+        func k(_ c: Clip) -> String { "\(c.id)\(c.start)|\(c.sourceStart)|\(c.sourceDuration)|\(c.speed)|\(c.curve)|\(c.volume)|\(c.volumeKeys?.description ?? "")|\(c.transition)|\(c.sound?.file ?? "")" }
+        let a = p.audios.map { "\($0.id)\($0.start)|\($0.sourceStart)|\($0.duration)|\($0.volume)|\($0.fadeIn)|\($0.fadeOut)|\($0.volumeKeys?.description ?? "")|\($0.sound?.file ?? "")" }
+        return (p.clips.map(k) + ["#"] + p.overlays.map(k) + a + ["\(p.duration)|\(p.duck ?? -1)|\(p.hiddenTracks?.map(\.rawValue).joined() ?? "")"]).joined(separator: ";")
     }
     private func refresh() {
         let p = project, k = key(p)
-        if let b = built, k == builtKey, let item = player.currentItem { item.videoComposition = b.video(p, width: 540, fps: 30); return }
+        if let b = built, k == builtKey, let item = player.currentItem { item.videoComposition = b.video(p, width: previewWidth, fps: previewRate); return }
         job?.cancel()
         job = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 60_000_000)
@@ -98,7 +127,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
                 guard let self, !Task.isCancelled else { return }
                 self.built = b; self.builtKey = k
                 let item = AVPlayerItem(asset: b.composition)
-                item.videoComposition = b.video(self.project, width: 540, fps: 30)
+                item.videoComposition = b.video(self.project, width: self.previewWidth, fps: self.previewRate)
                 item.audioMix = b.mix; item.audioTimePitchAlgorithm = .timeDomain
                 self.player.replaceCurrentItem(with: item)
                 self.seeking = false; self.seek(self.clock.t)
@@ -216,6 +245,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
 
     // MARK: cutting and moving
     func split() {
+        if pickLocked { note = Editor.lockedNote; return }
         let t = clock.t
         switch pick {
         case .overlay(let id): edit { p in if let i = p.overlays.firstIndex(where: { $0.id == id }), let (a, b) = p.overlays[i].split(at: t - p.overlays[i].start) { p.overlays.replaceSubrange(i...i, with: [a, b]) } }
@@ -242,6 +272,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
             let x = p.audios[i], l = t - x.start
             guard l > 0.1, l < x.duration - 0.1 else { return }
             var a = x, b = x; b.id = UUID(); a.duration = l; a.fadeOut = 0; b.start = t; b.sourceStart += l; b.duration = x.duration - l; b.fadeIn = 0
+            a.volumeKeys = Level.cut(x.volumeKeys, rest: x.volume, from: 0, to: l); b.volumeKeys = Level.cut(x.volumeKeys, rest: x.volume, from: l, to: x.duration)
             p.audios.replaceSubrange(i...i, with: [a, b]) }
         default:
             guard let n = project.layout.firstIndex(where: { t > $0.start && t < $0.end }) else { return }
@@ -250,7 +281,9 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
             if let second { pick = .clip(second) }
         }
     }
+    static var lockedNote: String { L("මේ track එක lock කරලා.", "This track is locked.") }
     func remove() {
+        if pickLocked { note = Editor.lockedNote; return }
         let s = pick; pick = .none
         edit { p in
             switch s {
@@ -375,7 +408,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
                 done[c.id] = try await Task.detached(priority: .userInitiated) { try await Reframer.run(Store.url(id, c.media.file), clip: c, canvas: canvas) { v in tell((Double(i) + v) / Double(list.count)) } }.value
                 try Task.checkCancellation()
             }
-            self.edit { q in for (k, v) in done { Editor.change(k, in: &q) { $0.fill = true; $0.pose = v.first?.pose ?? Pose(); $0.keys = v.count > 1 ? v : [] } } }
+            self.edit { q in for (k, v) in done { Editor.change(k, in: &q) { $0.fill = true; $0.crop = nil; $0.pose = v.first?.pose ?? Pose(); $0.keys = v.count > 1 ? v : [] } } }
             self.note = L("Clips \(done.count)ක් reframe කළා", "Reframed \(done.count) clips")
         }
     }
@@ -449,10 +482,8 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
             for c in project.clips {
                 guard c.media.kind == .video, c.media.hasAudio, c.volume > 0, c.keys.isEmpty else { next.append(c); continue }
                 let u = Store.url(project.id, c.media.file)
-                let x = try await Task.detached { try await Listen.samples(u) }.value
-                let a = max(0, Int(c.sourceStart * Listen.rate)), b = min(x.count, Int((c.sourceStart + c.sourceDuration) * Listen.rate))
-                guard b > a else { next.append(c); continue }
-                let keep = Editor.spoken(Listen.speech(Array(x[a..<b])), length: c.sourceDuration)
+                let heard = try await Task.detached { try await Listen.speech(u, from: c.sourceStart, length: c.sourceDuration) }.value
+                let keep = Editor.spoken(heard, length: c.sourceDuration)
                 if keep.isEmpty { next.append(c); continue }
                 for (i, s) in keep.enumerated() {
                     var n = c; if i > 0 { n.id = UUID() }
@@ -486,6 +517,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
 
     // MARK: trimming, from the state at the start of the drag
     func trim(_ s: Pick, from o: Project, head: Bool, by d: Double) {
+        if track(of: s).map(o.locked) == true { return }
         live { p in
             switch s {
             case .clip(let id), .overlay(let id):
@@ -522,6 +554,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         return o
     }
     func move(_ s: Pick, from o: Project, by d: Double, snap: Double) -> Bool {
+        if track(of: s).map(o.locked) == true { return false }
         var from = 0.0, len = 0.0, me = UUID()
         switch s {
         case .overlay(let id): guard let c = o.overlays.first(where: { $0.id == id }) else { return false }; from = c.start; len = c.duration; me = id
@@ -559,8 +592,9 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     func findBeats() async {
         guard let a = audio else { return }
         do {
-            let b = Listen.beats(try await Listen.samples(Store.url(project.id, a.file)))
-            edit { p in if let i = p.audios.firstIndex(where: { $0.id == a.id }) { p.audios[i].beats = b } }
+            let u = Store.url(project.id, a.file); busy = L("Beats හොයනවා…", "Finding the beats…"); defer { busy = nil }
+            let m = try await Task.detached(priority: .userInitiated) { try await BeatMap.of(u) }.value
+            edit { p in if let i = p.audios.firstIndex(where: { $0.id == a.id }) { BeatSync.mark(&p.audios[i], m) } }
         } catch { problem = error.localizedDescription }
     }
     /// Shortens or lengthens each main clip so that it ends on a beat.
@@ -579,7 +613,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     func detachSound() async {
         guard let c = clip, c.media.kind == .video, c.media.hasAudio else { return }
         do {
-            var a = try await Store.importAudio(Store.url(project.id, c.media.file), name: L("වීඩියෝ සද්දය", "Video sound"), into: project.id)
+            var a = try await Store.importAudio(Store.url(project.id, c.media.file), name: L("වීඩියෝ සද්දය", "Video sound"), into: project.id, role: .clip, origin: .imported)
             a.sound = c.sound; a.start = start(of: c.id); a.sourceStart = c.sourceStart; a.duration = min(c.sourceDuration, a.total - c.sourceStart)
             edit { p in p.audios.append(a); Editor.change(c.id, in: &p) { $0.volume = 0 } }
             pick = .audio(a.id)
@@ -610,7 +644,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         r.stop(); rec = nil; on = false; e.pause(); e.player.isMuted = false
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         do {
-            var a = try await Store.importAudio(r.url, name: Voice.name, into: e.project.id); a.start = from
+            var a = try await Store.importAudio(r.url, name: Voice.name, into: e.project.id, role: .voice, origin: .recorded); a.start = from
             try? FileManager.default.removeItem(at: r.url)
             e.edit { $0.audios.append(a) }; e.pick = .audio(a.id); e.seek(from)
         } catch { e.problem = error.localizedDescription }

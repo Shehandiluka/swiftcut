@@ -36,7 +36,7 @@ final class UITests: XCTestCase {
         if app.buttons["back"].exists { app.buttons["back"].tap() }
         tap("Audio"); tap("Sound FX"); sleep(1); shot("17-sfx"); app.buttons["done"].tap(); app.buttons["back"].tap()
         app.buttons["close"].tap(); sleep(3); shot("18-home")
-        app.tabBars.buttons["Templates"].tap(); sleep(20); shot("19-templates"); app.buttons["Festive"].firstMatch.tap(); sleep(2)
+        app.tabBars.buttons["Templates"].tap(); sleep(12); shot("19-templates"); app.buttons["Festive"].firstMatch.tap(); sleep(2)
         for _ in 0..<4 where !app.buttons["උපන්දින සුබපැතුම්"].firstMatch.isHittable { app.swipeUp() }
         app.buttons["උපන්දින සුබපැතුම්"].firstMatch.tap(); sleep(9); shot("20-template")
     }
@@ -63,10 +63,11 @@ final class UITests: XCTestCase {
     }
     func testNewScreens() {
         start("-sinhala", "-nopicker")
-        XCTAssertTrue(app.buttons["Ad maker"].waitForExistence(timeout: 30)); sleep(2); shot("52-home")
+        XCTAssertTrue(app.buttons["Ad maker"].waitForExistence(timeout: 30)); sleep(8); shot("52-home"); app.swipeUp(); sleep(4); shot("52b-home"); app.swipeDown(); app.swipeDown(); sleep(1)
         app.buttons["Ad maker"].tap(); sleep(2); shot("53-ad"); app.buttons["closeAd"].tap(); sleep(1)
-        app.buttons["Teleprompter"].tap(); sleep(3); if app.buttons["writeScript"].exists { app.buttons["writeScript"].tap(); sleep(1); app.textViews["script"].typeText("Welcome back. Today I will show you three easy ways to grow your little shop."); app.buttons["scriptDone"].tap(); sleep(1) }; shot("54-teleprompter"); app.buttons["closeCamera"].tap(); sleep(1)
-        app.buttons["Settings"].tap(); sleep(1); shot("55-settings"); app.swipeDown(velocity: .fast); sleep(1)
+        app.tabBars.buttons["Create"].tap(); sleep(1); shot("52c-create"); app.swipeUp(); app.buttons["Teleprompter"].tap(); sleep(3); if app.buttons["writeScript"].exists { app.buttons["writeScript"].tap(); sleep(1); app.textViews["script"].typeText("Welcome back. Today I will show you three easy ways to grow your little shop."); app.buttons["scriptDone"].tap(); sleep(1) }; shot("54-teleprompter"); app.buttons["closeCamera"].tap(); sleep(1)
+        app.tabBars.buttons["Projects"].tap(); sleep(1); shot("55a-projects"); app.tabBars.buttons["Profile"].tap(); sleep(2); shot("55b-profile")
+        app.buttons["privacy"].firstMatch.tap(); sleep(1); shot("55c-privacy"); app.navigationBars.buttons.firstMatch.tap(); sleep(1); app.buttons["settings"].firstMatch.tap(); sleep(1); shot("55-settings"); app.navigationBars.buttons.firstMatch.tap(); sleep(1)
         app.tabBars.buttons["Templates"].tap(); sleep(15); shot("56-online-templates")
     }
     func testNewProjectEnglish() {
