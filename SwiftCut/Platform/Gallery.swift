@@ -57,7 +57,12 @@ struct CreatorPage: Codable, Equatable { var handle: String, name: String, about
         if let t = try? await Account.shared.token() { r.setValue("Bearer " + t, forHTTPHeaderField: "Authorization") }
         let j = try API.decoder.decode(Joined.self, from: await API.send(r)); if let t = j.token { Vault.write(.creator, t) }; await load()
     }
-    func load() async { guard open, Vault.read(.creator) != nil || Account.shared.signedIn else { me = nil; return }; do { me = try await API.get(CreatorPage.self, "me", as: .creator) } catch let e as API.Failure { if e.status == 401 || e.status == 404 { me = nil } } catch {} }
+    /// A profile made before signing in moves to the account, so it survives a lost phone.
+    private func link() async {
+        guard Account.shared.signedIn, let t = Vault.read(.creator) else { return }
+        do { _ = try await API.call(API.Ok.self, "POST", "me/link", ["token": t], as: .account); Vault.write(.creator, nil) } catch let e as API.Failure { if e.status == 404 { Vault.write(.creator, nil) } } catch {}
+    }
+    func load() async { if open { await link() }; guard open, Vault.read(.creator) != nil || Account.shared.signedIn else { me = nil; return }; do { me = try await API.get(CreatorPage.self, "me", as: .creator) } catch let e as API.Failure { if e.status == 401 || e.status == 404 { me = nil } } catch {} }
     private struct Made: Decodable { var code: String; var version: Int?; var status: String? }
     /// Nothing recorded leaves the phone: `shareable` has already taken any embedded sound out, and the server refuses music that may not be published.
     func publish(_ t: Template, about: String, categories: [String], list: Bool, over code: String? = nil) async throws -> String {

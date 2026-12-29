@@ -3,8 +3,14 @@
   "name": "swiftcut",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "routes": [{ "pattern": "cut.swiftlabslk.com", "custom_domain": true }],
-  "d1_databases": [{ "binding": "DB", "database_name": "swiftcut", "database_id": "fe67d0e0-5c37-468d-88db-9172d2c7da08" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "swiftcut", "database_id": "fe67d0e0-5c37-468d-88db-9172d2c7da08", "migrations_dir": "migrations" }],
+  // Needed for AI video and cloud projects. Create the bucket first: npx wrangler r2 bucket create swiftcut-media
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "swiftcut-media" }],
+  "triggers": { "crons": ["*/2 * * * *", "17 * * * *"] },
+  // Not secret. Secrets are listed in .env.example and set with: npx wrangler secret put NAME
+  "vars": { "BUNDLE_ID": "com.swiftlabslk.swiftcut", "STORE_SANDBOX": "allow", "AI_DAILY_MAX": "3000", "OFF": "" },
   "observability": { "enabled": false }
 }

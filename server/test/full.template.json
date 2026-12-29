@@ -1,0 +1,495 @@
+{
+ "schema": "swiftcut.template/1",
+ "id": "70555004-89EB-40ED-8AE2-19D40CE64CA6",
+ "name": "සම්පූර්ණ",
+ "version": 1,
+ "requires": [
+  "fx.vhs",
+  "look.film"
+ ],
+ "aspect": "9:16",
+ "background": "blur",
+ "slots": [
+  {
+   "length": 1.5,
+   "transition": {
+    "kind": "dissolve",
+    "duration": 0.4
+   },
+   "fx": "vhs",
+   "look": "film",
+   "curve": [],
+   "fill": true,
+   "clip": {
+    "id": "9DF251AA-5F1C-4AB6-AFE3-05252738E262",
+    "media": {
+     "file": "-",
+     "kind": "video",
+     "duration": 0,
+     "width": 1080,
+     "height": 1920,
+     "hasAudio": false
+    },
+    "start": 0,
+    "sourceStart": 0,
+    "sourceDuration": 2,
+    "speed": 1.5,
+    "curve": [
+     1,
+     2,
+     0.5
+    ],
+    "volume": 0.5,
+    "pose": {
+     "x": 0,
+     "y": 0.1,
+     "scale": 1.2,
+     "rotation": 5,
+     "opacity": 1
+    },
+    "keys": [
+     {
+      "t": 0,
+      "pose": {
+       "x": 0,
+       "y": 0.1,
+       "scale": 1.2,
+       "rotation": 5,
+       "opacity": 1
+      }
+     },
+     {
+      "t": 1,
+      "pose": {
+       "x": 0,
+       "y": 0.1,
+       "scale": 1.2,
+       "rotation": 5,
+       "opacity": 1
+      },
+      "ease": 3
+     }
+    ],
+    "fill": true,
+    "flipped": true,
+    "quarterTurns": 1,
+    "look": "film",
+    "lookAmount": 0.7,
+    "adjust": {
+     "brightness": 0.1,
+     "contrast": 0.1,
+     "saturation": 0.1,
+     "warmth": 0.1,
+     "highlights": 0.1,
+     "shadows": 0.1,
+     "sharpen": 0.1,
+     "vignette": 0.1
+    },
+    "fx": "vhs",
+    "cutout": true,
+    "chroma": {
+     "hue": 120,
+     "tolerance": 0.3,
+     "softness": 0.1
+    },
+    "blend": "screen",
+    "transition": {
+     "kind": "dissolve",
+     "duration": 0.4
+    },
+    "pro": {
+     "grade": {
+      "curves": [
+       [
+        0,
+        0.2,
+        0.5,
+        0.8,
+        1
+       ],
+       [
+        0,
+        0.2,
+        0.5,
+        0.8,
+        1
+       ],
+       [
+        0,
+        0.2,
+        0.5,
+        0.8,
+        1
+       ],
+       [
+        0,
+        0.2,
+        0.5,
+        0.8,
+        1
+       ]
+      ],
+      "hsl": [
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       }
+      ],
+      "lutAmount": 1
+     },
+     "mask": {
+      "shape": "heart",
+      "x": 0,
+      "y": 0,
+      "w": 0.6,
+      "h": 0.6,
+      "rotation": 0,
+      "feather": 0.05,
+      "round": 0.1,
+      "inverted": false
+     },
+     "fxAmount": 1
+    },
+    "retouch": {
+     "smooth": 0.5,
+     "light": 0.2,
+     "even": 0.3,
+     "eyes": 0.2
+    },
+    "crop": {
+     "x": 0.1,
+     "y": 0.1,
+     "w": 0.5,
+     "h": 0.5
+    },
+    "volumeKeys": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 1,
+      "v": 0
+     }
+    ],
+    "lookKeys": [
+     {
+      "t": 0,
+      "v": 0
+     }
+    ]
+   },
+   "accepts": "any",
+   "label": "මුහුණ"
+  }
+ ],
+ "overlays": [
+  {
+   "length": 1.5,
+   "transition": {
+    "kind": "dissolve",
+    "duration": 0.4
+   },
+   "fx": "vhs",
+   "look": "film",
+   "curve": [],
+   "fill": true,
+   "clip": {
+    "id": "9DF251AA-5F1C-4AB6-AFE3-05252738E262",
+    "media": {
+     "file": "-",
+     "kind": "video",
+     "duration": 0,
+     "width": 1080,
+     "height": 1920,
+     "hasAudio": false
+    },
+    "start": 0,
+    "sourceStart": 0,
+    "sourceDuration": 2,
+    "speed": 1.5,
+    "curve": [
+     1,
+     2,
+     0.5
+    ],
+    "volume": 0.5,
+    "pose": {
+     "x": 0,
+     "y": 0.1,
+     "scale": 1.2,
+     "rotation": 5,
+     "opacity": 1
+    },
+    "keys": [
+     {
+      "t": 0,
+      "pose": {
+       "x": 0,
+       "y": 0.1,
+       "scale": 1.2,
+       "rotation": 5,
+       "opacity": 1
+      }
+     },
+     {
+      "t": 1,
+      "pose": {
+       "x": 0,
+       "y": 0.1,
+       "scale": 1.2,
+       "rotation": 5,
+       "opacity": 1
+      },
+      "ease": 3
+     }
+    ],
+    "fill": true,
+    "flipped": true,
+    "quarterTurns": 1,
+    "look": "film",
+    "lookAmount": 0.7,
+    "adjust": {
+     "brightness": 0.1,
+     "contrast": 0.1,
+     "saturation": 0.1,
+     "warmth": 0.1,
+     "highlights": 0.1,
+     "shadows": 0.1,
+     "sharpen": 0.1,
+     "vignette": 0.1
+    },
+    "fx": "vhs",
+    "cutout": true,
+    "chroma": {
+     "hue": 120,
+     "tolerance": 0.3,
+     "softness": 0.1
+    },
+    "blend": "screen",
+    "transition": {
+     "kind": "dissolve",
+     "duration": 0.4
+    },
+    "pro": {
+     "grade": {
+      "curves": [
+       [
+        0,
+        0.2,
+        0.5,
+        0.8,
+        1
+       ],
+       [
+        0,
+        0.2,
+        0.5,
+        0.8,
+        1
+       ],
+       [
+        0,
+        0.2,
+        0.5,
+        0.8,
+        1
+       ],
+       [
+        0,
+        0.2,
+        0.5,
+        0.8,
+        1
+       ]
+      ],
+      "hsl": [
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       },
+       {
+        "h": 0,
+        "s": 0.1,
+        "l": 0
+       }
+      ],
+      "lutAmount": 1
+     },
+     "mask": {
+      "shape": "heart",
+      "x": 0,
+      "y": 0,
+      "w": 0.6,
+      "h": 0.6,
+      "rotation": 0,
+      "feather": 0.05,
+      "round": 0.1,
+      "inverted": false
+     },
+     "fxAmount": 1
+    },
+    "retouch": {
+     "smooth": 0.5,
+     "light": 0.2,
+     "even": 0.3,
+     "eyes": 0.2
+    },
+    "crop": {
+     "x": 0.1,
+     "y": 0.1,
+     "w": 0.5,
+     "h": 0.5
+    },
+    "volumeKeys": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 1,
+      "v": 0
+     }
+    ],
+    "lookKeys": [
+     {
+      "t": 0,
+      "v": 0
+     }
+    ]
+   },
+   "accepts": "any",
+   "label": "මුහුණ"
+  }
+ ],
+ "texts": [
+  {
+   "id": "03D062FA-B7FC-4C5B-B9E3-CAD19145B5CA",
+   "text": "ආයුබෝවන්",
+   "start": 0,
+   "duration": 1,
+   "style": {
+    "font": "SCSans",
+    "size": 74,
+    "color": "FFFFFF",
+    "stroke": "000000",
+    "strokeWidth": 0,
+    "background": "",
+    "shadow": true,
+    "align": 1,
+    "spoken": "FFC53D",
+    "words": "none",
+    "anim": "fade",
+    "extra": {
+     "second": "",
+     "glow": 0,
+     "tracking": 0,
+     "leading": 0,
+     "out": "fade"
+    }
+   },
+   "pose": {
+    "x": 0,
+    "y": 0.1,
+    "scale": 1.2,
+    "rotation": 5,
+    "opacity": 1
+   },
+   "keys": [],
+   "words": [],
+   "isCaption": false
+  }
+ ],
+ "effects": [
+  {
+   "id": "4E60BB08-268A-4B2D-9B01-B352306171D2",
+   "fx": "glitch",
+   "start": 0.5,
+   "duration": 1,
+   "amount": 1
+  }
+ ],
+ "sounds": [
+  {
+   "id": "lofi",
+   "start": 0,
+   "from": 4,
+   "duration": 1.5,
+   "volume": 1,
+   "fadeIn": 0,
+   "fadeOut": 0.5
+  }
+ ],
+ "music": "lofi",
+ "volume": 1,
+ "duck": 0.5,
+ "bpm": 84,
+ "tint": "3E7CB1"
+}

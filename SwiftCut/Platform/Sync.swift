@@ -51,13 +51,29 @@ import Foundation
         let list = try JSONSerialization.jsonObject(with: JSONEncoder().encode(m)), miss = try await API.call(Need.self, "POST", "assets/missing", ["files": m.files.map { ["sha256": $0.sha256, "bytes": $0.bytes] as [String: Any] }], as: .account).missing
         for (n, h) in miss.enumerated() {
             guard let f = m.files.first(where: { $0.sha256 == h }) else { continue }
-            let r = try await API.request("PUT", "assets/" + h, as: .account, headers: ["Content-Type": "application/octet-stream", "X-Bytes": "\(f.bytes)"])
-            let (d, a) = try await URLSession.shared.upload(for: r, fromFile: Store.folder(id).appendingPathComponent(f.name)); try API.check(d, a); states[id] = .working(Double(n + 1) / Double(miss.count + 1))
+            let u = Store.folder(id).appendingPathComponent(f.name)
+            if f.bytes > 60_000_000 { try await pieces(u, h, f.bytes) } else {
+                let r = try await API.request("PUT", "assets/" + h, as: .account, headers: ["Content-Type": "application/octet-stream", "X-Bytes": "\(f.bytes)"])
+                let (d, a) = try await URLSession.shared.upload(for: r, fromFile: u); try API.check(d, a)
+            }
+            states[id] = .working(Double(n + 1) / Double(miss.count + 1))
         }
         do {
             let s = try await API.call(Saved.self, "PUT", "projects/" + id.uuidString, ["name": p.name, "base": mark?.revision ?? 0, "manifest": list], as: .account)
             book.marks[id.uuidString] = Mark(revision: s.revision, sha256: main, at: s.updated); keep(); states[id] = .synced(s.updated)
         } catch let e as API.Failure where e.status == 409 { states[id] = .conflict }
+    }
+    private struct Begun: Decodable { var ready: Bool?; var upload: String?; var part: Int? }; private struct Piece: Decodable { var n: Int; var etag: String }
+    /// Long videos go in pieces of about 32 MB, one after the other, so memory stays low.
+    private func pieces(_ u: URL, _ h: String, _ bytes: Int64) async throws {
+        let b = try await API.call(Begun.self, "POST", "assets/\(h)/parts", ["bytes": bytes], as: .account); if b.ready == true { return }
+        guard let up = b.upload, let size = b.part, size > 1_000_000 else { throw API.Failure(code: "bad_answer", status: 200) }
+        let f = try FileHandle(forReadingFrom: u); defer { try? f.close() }; var done: [[String: Any]] = [], n = 1
+        while let d = try f.read(upToCount: size), !d.isEmpty {
+            let r = try await API.request("PUT", "assets/\(h)/parts/\(n)", ["upload": up], as: .account, body: d, type: "application/octet-stream"), p = try JSONDecoder().decode(Piece.self, from: await API.send(r))
+            done.append(["n": p.n, "etag": p.etag]); n += 1
+        }
+        var r = try await API.request("POST", "assets/\(h)/complete", ["upload": up], as: .account, body: JSONSerialization.data(withJSONObject: ["bytes": bytes, "parts": done] as [String: Any])); r.timeoutInterval = 120; _ = try await API.send(r)
     }
     private struct Full: Decodable { var id: String; var name: String; var revision: Int; var updated: Date; var manifest: Manifest }
     /// Brings a project down. `beside` gives it a new identity, so what is on the phone stays as it is.
