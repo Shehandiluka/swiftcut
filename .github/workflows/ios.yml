@@ -41,6 +41,6 @@ jobs:
                       n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
                       if n.endswith(".png"): shutil.copy("shots/" + a["exportedFileName"], "out/" + n)
           PY
-          cp /tmp/frames/*.jpg out/ 2>/dev/null || true; mkdir -p out/art; cp /tmp/frames/*.png out/art/ 2>/dev/null || true
+          cp /tmp/frames/*.jpg out/ 2>/dev/null || true; mkdir -p out/art; cp /tmp/frames/*.png /tmp/frames/*.json out/art/ 2>/dev/null || true
           cd out && for f in *.png; do [ -f "$f" ] && sips -Z 1100 "$f" >/dev/null; done; echo "RUN ${{ github.run_number }} ${{ github.sha }}" >> result.txt
           git init -q -b ci-out-${{ matrix.mac }} && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Run ${{ github.run_number }}" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-out-${{ matrix.mac }}
