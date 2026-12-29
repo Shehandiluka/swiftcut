@@ -1,0 +1,26 @@
+# Tests the server, the database and the library on Linux. It deploys nothing.
+name: Server
+on:
+  push: { branches: [main, v2], paths: ["server/**", "supabase/**", "library/**", "spec/**", "Tools/**", ".github/workflows/server.yml"] }
+  pull_request: { paths: ["server/**", "supabase/**", "library/**", "spec/**", "Tools/**"] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: server
+      - run: npm test
+        working-directory: server
+      - run: npm audit --audit-level=high
+        working-directory: server
+      - run: npx wrangler deploy --dry-run --outdir /tmp/swiftcut-out && node test/runtime.mjs /tmp/swiftcut-out
+        working-directory: server
+      - run: python3 Tools/index_library.py --check
+      - name: No secrets in the repository
+        run: "! git grep -nIE '(sk_live_|sb_secret_[A-Za-z0-9]{12,}|AIza[0-9A-Za-z_-]{30,}|key_[0-9a-f]{60,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' -- ':!.github/workflows/server.yml'"
