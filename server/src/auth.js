@@ -32,7 +32,11 @@ export async function who(req, env) {
   return { creator: c, actor: 'u:' + u.id, user: u };
 }
 export async function creator(req, env) { const w = await who(req, env); return w.creator ? w : fail('not_found', 404); }
-export function admin(req, env) { const t = bearer(req); if (typeof env.ADMIN_TOKEN !== 'string' || env.ADMIN_TOKEN.length < 32 || !same(t ?? '', env.ADMIN_TOKEN)) un(); }
+/// The desk's key may hold any visible character, unlike the tokens the app makes. A key that is missing or too short opens nothing.
+export function admin(req, env) {
+  const set = typeof env.ADMIN_TOKEN === 'string' ? env.ADMIN_TOKEN.trim() : ''; if (set.length < 32) fail('desk_not_set_up', 503);
+  if (!same(/^Bearer ([\x21-\x7e]{32,4000})$/.exec(req.headers.get('authorization') || '')?.[1] ?? '', set)) un();
+}
 
 /// The database that holds people and money. Its functions check everything again; the words they refuse with are the only ones passed on.
 const KNOWN = { unauthorized: 401, not_found: 404, bad_request: 400, no_credits: 402, spending_limit: 429, too_many: 409, conflict: 409, quota: 413, missing_files: 409, other_account: 409 };
