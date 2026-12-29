@@ -321,8 +321,9 @@ private struct FullPreview: View {
 struct Screen: UIViewRepresentable {
     let player: AVPlayer
     var fit = false
-    final class V: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self } }
-    func makeUIView(context: Context) -> V { let v = V(); let l = v.layer as! AVPlayerLayer; l.player = player; l.videoGravity = fit ? .resizeAspect : .resize; return v }
+    var shown: (() -> Void)?
+    final class V: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self }; var shown: (() -> Void)?; override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { shown?() } } }
+    func makeUIView(context: Context) -> V { let v = V(); v.shown = shown; let l = v.layer as! AVPlayerLayer; l.player = player; l.videoGravity = fit ? .resizeAspect : .resize; return v }
     func updateUIView(_ v: V, context: Context) {}
 }
 
@@ -338,7 +339,7 @@ private struct Preview: View {
             let s = e.project.aspect.size, k = min(g.size.width / s.width, (g.size.height - 8) / s.height), size = CGSize(width: s.width * k, height: s.height * k)
             ZStack {
                 Color.black
-                Screen(player: e.player)
+                Screen(player: e.player, shown: { let e = e; Task { @MainActor in try? await Task.sleep(nanoseconds: 200_000_000); e.repaint() } })
                 if let target { TargetBox(box: target, size: size) } else if masking { MaskHandles(clock: e.clock, size: size) } else { Outline(clock: e.clock, size: size) }
             }
             .frame(width: size.width, height: size.height).clipped().contentShape(Rectangle())

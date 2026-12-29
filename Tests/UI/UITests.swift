@@ -93,6 +93,6 @@ final class UITests: XCTestCase {
         XCTAssertTrue(app.buttons["vlogExport"].waitForExistence(timeout: 300)); lit("the vlog plays"); shot("67-vlog-review")
         app.buttons["16:9"].firstMatch.tap(); sleep(8); shot("68-vlog-wide"); app.buttons["9:16"].firstMatch.tap(); sleep(1)
         app.textFields["vlogAsk"].tap(); app.textFields["vlogAsk"].typeText("remove clip 2\n"); sleep(5); shot("69-vlog-changed"); XCTAssertTrue(app.buttons["vlogUndo"].exists)
-        app.buttons["vlogEdit"].tap(); XCTAssertTrue(app.buttons["Export"].waitForExistence(timeout: 30)); sleep(3); lit("the editor shows the vlog"); shot("69b-vlog-editor")
+        app.buttons["vlogEdit"].tap(); XCTAssertTrue(app.buttons["Export"].waitForExistence(timeout: 30)); sleep(10); shot("69b-vlog-editor"); if light() <= 90 { app.buttons["frameOn"].tap(); sleep(4); shot("69c-one-frame-on"); app.buttons["play"].firstMatch.tap(); sleep(6); shot("69d-playing"); XCTFail("the editor doesn't show the vlog") }
     }
 }

@@ -136,7 +136,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
                 item.videoComposition = b.video(self.project, width: self.previewWidth, fps: self.previewRate)
                 item.audioMix = b.mix; item.audioTimePitchAlgorithm = .timeDomain
                 self.player.replaceCurrentItem(with: item)
-                self.loading = item.publisher(for: \.status).filter { $0 == .readyToPlay }.first().receive(on: DispatchQueue.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.repaint() } }
+                self.loading = item.publisher(for: \.status).filter { $0 == .readyToPlay }.first().receive(on: DispatchQueue.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.repaint(); Task { [weak self] in for wait in [300_000_000, 1_200_000_000] as [UInt64] { try? await Task.sleep(nanoseconds: wait); self?.repaint() } } } }
                 self.seeking = false; self.seek(self.clock.t)
                 if self.playing { self.player.play() }
             } catch is CancellationError {} catch { self?.problem = error.localizedDescription }
