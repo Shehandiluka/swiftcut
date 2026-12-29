@@ -1,1 +1,1 @@
-{ "name": "swiftcut-server", "private": true, "type": "module", "scripts": { "test": "node --test test/api.test.mjs test/platform.test.mjs ../supabase/tests/database.test.mjs", "deploy": "wrangler deploy" }, "devDependencies": { "wrangler": "^4" } }
+{ "name": "swiftcut-server", "private": true, "type": "module", "scripts": { "test": "node --test test/api.test.mjs test/platform.test.mjs ../supabase/tests/database.test.mjs", "deploy": "sh ./deploy.sh" }, "devDependencies": { "wrangler": "^4" } }

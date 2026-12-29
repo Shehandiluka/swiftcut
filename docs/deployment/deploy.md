@@ -1,6 +1,6 @@
 # Deployment
 
-Nothing here has been deployed yet. Each step says what it switches on; the app notices by itself through `/v1/config`.
+Each step says what it switches on; the app notices by itself through `/v1/config`.
 
 **Before you start:** Node 22, the repository, a Cloudflare account that holds `swiftlabslk.com`, and for steps 3 to 5 a Supabase account. Run `cd server && npm ci && npm test`.
 
@@ -9,9 +9,8 @@ Nothing here has been deployed yet. Each step says what it switches on; the app 
 cd server
 npx wrangler login
 npx wrangler d1 migrations apply swiftcut --remote     # the tables from 0001 are there and empty; it is safe to run
-openssl rand -hex 32 | npx wrangler secret put HASH_SECRET
 openssl rand -hex 32 | tee /dev/tty | npx wrangler secret put ADMIN_TOKEN    # keep this one in a password manager; it opens /admin
-npx wrangler deploy
+npm run deploy                                         # also makes HASH_SECRET the first time
 curl https://cut.swiftlabslk.com/v1/config             # {"features":["gallery"]}
 ```
 ## 2. Own AI for captions, translation and voice
