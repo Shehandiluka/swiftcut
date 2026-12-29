@@ -35,5 +35,7 @@ export async function body(req, max = 600_000) {
   try { const j = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(all)); if (j && typeof j === 'object' && !Array.isArray(j)) return j; } catch {}
   return fail('bad_request', 400);
 }
+/// Dates the way the app reads them: ISO 8601, without fractions of a second.
+export const iso = (d) => (d ? new Date(d).toISOString().replace(/\.\d+Z$/, 'Z') : null);
 export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : fail('bad_request'));

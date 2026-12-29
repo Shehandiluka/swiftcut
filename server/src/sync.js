@@ -1,19 +1,20 @@
 import { rpc, user } from './auth.js';
 import { text } from './clean.js';
 import { file } from './studio.js';
-import { body, fail, int, json, limit, UUID } from './util.js';
+import { body, fail, int, iso, json, limit, UUID } from './util.js';
 const HASH = /^[0-9a-f]{64}$/, PART = 32 * 1024 * 1024, SINGLE = 64 * 1024 * 1024, MOST = 5 * 1024 ** 3;
 const files = (l, max) => (Array.isArray(l) && l.length <= max ? l.map((f) => ({ ...(f?.name !== undefined ? { name: name(f.name) } : {}), sha256: HASH.test(f?.sha256 ?? '') ? f.sha256 : fail('bad_request'), bytes: int(f?.bytes, 0, MOST) })) : fail('bad_request'));
 const name = (n) => (typeof n === 'string' && n.length <= 200 && !/[/\\\u0000-\u001f]/.test(n) && !n.startsWith('.') ? n : fail('bad_request'));
+const date = (p) => ({ ...p, updated: iso(p.updated) });
 export async function sync(req, env, p, M, u) {
   if (!/^\/v1\/(projects|assets)(\/|$)/.test(p)) return null; const me = await user(req, env), id = me.id; await limit(env, 'sync', id, 6000, 3600); let m;
-  if (p === '/v1/projects' && M === 'GET') return json(await rpc(env, 'projects', { user: id }));
+  if (p === '/v1/projects' && M === 'GET') return json({ projects: (await rpc(env, 'projects', { user: id })).projects.map(date) });
   if ((m = /^\/v1\/projects\/([^/]+)$/.exec(p)) && UUID.test(m[1])) {
-    if (M === 'GET') { const r = u.searchParams.get('revision'); return json(await rpc(env, 'project_get', { user: id, id: m[1], ...(r ? { revision: /^\d{1,7}$/.test(r) ? Number(r) : fail('bad_request') } : {}) })); }
+    if (M === 'GET') { const r = u.searchParams.get('revision'); { const g = await rpc(env, 'project_get', { user: id, id: m[1], ...(r ? { revision: /^\d{1,7}$/.test(r) ? Number(r) : fail('bad_request') } : {}) }); return json({ ...date(g), revisions: g.revisions.map((v) => ({ ...v, at: iso(v.at) })) }); } }
     if (M === 'DELETE') return json(await rpc(env, 'project_delete', { user: id, id: m[1] }));
     if (M === 'PUT') {
       const b = await body(req), n = b.manifest, l = files(n?.files, 3000); if (n.format !== 'swiftcut.project' || !l.every((f) => f.name) || new Set(l.map((f) => f.name)).size !== l.length || !l.some((f) => f.name === 'project.json')) fail('bad_request');
-      return json(await rpc(env, 'project_save', { user: id, id: m[1], name: [...text(b.name ?? '', 1000)].slice(0, 100).join(''), base: int(b.base, 0, 1e7), manifest: { format: n.format, version: int(n.version, 1, 1000), files: l } }));
+      return json(date(await rpc(env, 'project_save', { user: id, id: m[1], name: [...text(b.name ?? '', 1000)].slice(0, 100).join(''), base: int(b.base, 0, 1e7), manifest: { format: n.format, version: int(n.version, 1, 1000), files: l } })));
     }
   }
   if (p === '/v1/assets/missing' && M === 'POST') return json(await rpc(env, 'assets_missing', { user: id, files: files((await body(req)).files, 3000) }));

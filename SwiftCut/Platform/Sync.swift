@@ -94,6 +94,9 @@ import Foundation
         if !beside { let sha = try Fingerprint.file(to.appendingPathComponent(ProjectFile.main)); book.marks[id] = Mark(revision: f.revision, sha256: sha, at: f.updated); if !book.on.contains(id) { book.on.append(id) }; keep(); states[p.id] = .synced(f.updated) }
         return p
     }
+    struct Version: Decodable, Identifiable, Equatable { var revision: Int; var at: Date; var id: Int { revision } }
+    /// The saves the server still has, newest first.
+    func history(_ id: UUID) async throws -> [Version] { struct H: Decodable { var revisions: [Version] }; return try await API.get(H.self, "projects/" + id.uuidString, as: .account).revisions }
     enum Choice { case phone, both }
     /// Two versions exist. `both` brings the server's down beside this one; either way this phone's then becomes the newest on the server, where the other stays in the history.
     func settle(_ id: UUID, _ c: Choice) async throws {

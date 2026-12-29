@@ -1,14 +1,13 @@
 import { rpc, user } from './auth.js';
 import { rude, text } from './clean.js';
 import { available, cost, PROVIDERS } from './providers.js';
-import { body, fail, json, limit, mac, now, place, same, UUID } from './util.js';
+import { body, fail, iso, json, limit, mac, now, place, same, UUID } from './util.js';
 const MAX_IMAGE = 3_300_000, MAX_VIDEO = 300 * 1024 * 1024, GIVE_UP = 2 * 3600;
 // A first, coarse check of the words. The provider's own moderation is the real one.
 const UNSAFE = /\b(nud(e|ity)|naked|nsfw|sex(ual|y)?|topless|undress\w*|strip(ping|ped)?|gore|behead\w*|child\s*(porn|abuse)|deep\s*fake|loli\w*)\b/i;
 /// What a phone may see of a job. A finished one gets a link that works for an hour.
 async function show(env, origin, j) {
   let url = null; if (j.status === 'succeeded' && j.result) { const e = now() + 3600; url = `${origin}/v1/media/${j.id}?e=${e}&s=${await mac(env, 'media', `${j.id}|${e}`)}`; }
-  const iso = (d) => (d ? new Date(d).toISOString().replace(/\.\d+Z$/, 'Z') : null);
   return { id: j.id, kind: j.kind, model: j.model, provider: PROVIDERS[j.provider]?.name ?? j.provider, status: j.status, progress: j.progress, credits: j.credits, prompt: j.prompt, error: j.error, seconds: j.seconds, at: iso(j.at), expires: iso(j.expires), url };
 }
 /// Asks the provider how it is going, and brings a finished video into our own storage before anyone is told it is done.

@@ -30,6 +30,10 @@ struct HomeView: View {
                 shelf(L("සිංහල", "Sinhala"), online("sinhala"), group(["සුබ අලුත් අවුරුද්දක්", "වෙසක් එළි", "කඩේ දැන්වීම", "ගොවිපල", "පවුලේ මතක", "යාළුවෝ"]))
                 if !mine.isEmpty { shelf(L("ඔයාට කැමති වෙයි", "For you"), nil, mine) }
                 shelf(L("අලුත්ම", "New"), online("new"), nil)
+                if !makers.isEmpty {
+                    Heading(L("ජනප්‍රිය creators", "Popular creators"))
+                    ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(makers, id: \.handle) { m in Button { r.cover = .creator(m.handle) } label: { HStack(spacing: 9) { Text(String(m.name.prefix(1))).font(.system(size: 15, weight: .bold)).frame(width: 34, height: 34).background(Theme.raised, in: Circle()); VStack(alignment: .leading, spacing: 1) { Text(m.name).font(.system(size: 14, weight: .medium)).lineLimit(1); Text("@" + m.handle).font(.system(size: 12)).foregroundStyle(Theme.quiet) } }.padding(.leading, 9).padding(.trailing, 14).frame(height: 54).card() }.buttonStyle(Press()) } }.padding(.horizontal, 18) }
+                }
                 Heading(L("අදහසකින් හොයන්න", "Browse by idea"))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) { ForEach(Gallery.categories.filter { $0 != "ai" }, id: \.self) { c in Button { r.find = "#" + c; r.tab = .templates } label: { Text(Gallery.title(c)).font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 46).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)) }.buttonStyle(Press()) } }.padding(.horizontal, 18).padding(.top, 10)
             }.padding(.bottom, 34)
@@ -37,6 +41,13 @@ struct HomeView: View {
     }
     private func online(_ s: String) -> [Template]? { gallery.shelves[s]?.compactMap(\.ready) }
     private func group(_ n: [String]) -> [Template] { BuiltIn.all.filter { n.contains($0.name) } }
+    private struct Maker { var handle: String, name: String, uses: Int }
+    /// Whoever's templates are used most among the ones shown now.
+    private var makers: [Maker] {
+        var by: [String: Maker] = [:]
+        for i in (gallery.shelves["trending"] ?? []) + (gallery.shelves["featured"] ?? []) { by[i.handle, default: Maker(handle: i.handle, name: i.creator, uses: 0)].uses += i.uses ?? 0 }
+        return Array(by.values.sorted { $0.uses > $1.uses }.prefix(10))
+    }
     /// More of the kinds the person has used or kept.
     private var mine: [Template] {
         let all = library.templates + BuiltIn.all, liked = Set(hearts.all(.template)), used = Set(r.projects.prefix(20).compactMap { $0.from?.id.uuidString })

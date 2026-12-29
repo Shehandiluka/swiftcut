@@ -13,6 +13,7 @@ struct ProjectsView: View {
     @State private var newName = ""
     @State private var deleting: ProjectFile.Entry?
     @State private var conflict: UUID?
+    @State private var past: Project?
     @State private var busy: String?
     @State private var problem: String?
     private var shown: [Project] {
@@ -30,6 +31,7 @@ struct ProjectsView: View {
                 switch shelf { case .all: local; case .cloud: cloud; case .exports: made }
             }.padding(.bottom, 30)
         }.background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text).onAppear { r.reload() }.refreshable { r.reload(); await sync.list(); sync.run() }
+        .sheet(item: $past) { p in Earlier(p: p) { v in past = nil; busy = L("Cloud එකෙන් ගන්නවා…", "Bringing it from the cloud…"); Task { defer { busy = nil; r.reload() }; do { try await sync.pull(p.id.uuidString, revision: v, beside: true) } catch { problem = error.localizedDescription } } } }
         .overlay { if let busy { Busy(text: busy) } }.errorAlert($problem)
         .alert(L("නම", "Name"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("", text: $newName)
@@ -56,6 +58,7 @@ struct ProjectsView: View {
                     Button { newName = p.name; renaming = p } label: { Label("Rename", systemImage: "pencil") }
                     Button { attempt { _ = try Store.duplicate(p) } } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
                     if sync.state(p.id) == .conflict { Button { conflict = p.id } label: { Label(L("Versions දෙක විසඳන්න", "Resolve versions"), systemImage: "arrow.triangle.branch") } }
+                    if sync.available, sync.isOn(p.id) { Button { past = p } label: { Label(L("කලින් versions", "Earlier versions"), systemImage: "clock.arrow.circlepath") } }
                     if sync.available { if sync.isOn(p.id) { Button { sync.turnOff(p.id) } label: { Label(L("Cloud එකෙන් අයින් කරන්න", "Remove from cloud"), systemImage: "icloud.slash") } } else { Button { Task { do { try await sync.turnOn(p.id) } catch { problem = error.localizedDescription } } } label: { Label(L("Cloud එකට දාන්න", "Keep in cloud"), systemImage: "icloud.and.arrow.up") } } }
                     Button(role: .destructive) { deleting = r.entries.first { $0.id == p.id } } label: { Label("Delete", systemImage: "trash") }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 15)).foregroundStyle(Theme.quiet).frame(width: 44, height: 60) }.accessibilityLabel(L("තව", "More"))
@@ -114,5 +117,22 @@ struct ProjectsView: View {
                 if !newer { HStack(spacing: 18) { if can { Button(L("ආපහු ගන්න", "Recover"), action: recover).font(.system(size: 14, weight: .semibold)).frame(minHeight: 36).accessibilityIdentifier("recover") }; Button(L("මකන්න", "Delete"), role: .destructive, action: delete).font(.system(size: 14)).frame(minHeight: 36) } }
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading).card().padding(.horizontal, 18).padding(.bottom, 10)
         }
+    }
+}
+
+/// The last ten saves the cloud has. One of them comes back as a project of its own, so the present one isn't touched.
+struct Earlier: View {
+    let p: Project, bring: (Int) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var list: [Sync.Version]?
+    @State private var problem: String?
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if let list { ForEach(list) { v in HStack { Text(v.at, format: .dateTime.day().month().hour().minute()); Spacer(); if v == list.first { Text(L("දැන් තියෙන එක", "Current")).foregroundStyle(Theme.quiet) } else { Button(L("ආපහු ගන්න", "Bring back")) { bring(v.revision) } } } } } else if let problem { Text(problem).foregroundStyle(Theme.quiet) } else { ProgressView() }
+                } footer: { Text(L("ආපහු ගන්න එක වෙනම project එකක් විදියට එනවා.", "What you bring back opens as a separate project.")) }
+            }.scrollContentBackground(.hidden).background(Theme.surface).navigationTitle(p.name).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+        }.presentationDetents([.medium, .large]).task { do { list = try await Sync.shared.history(p.id) } catch { problem = error.localizedDescription } }
     }
 }

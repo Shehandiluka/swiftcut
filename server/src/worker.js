@@ -1,7 +1,7 @@
 import { admin } from './admin.js';
 import { ai } from './ai.js';
 import { rpc, user } from './auth.js';
-import { Bad, body, DAY, fail, int, json, limit, now, place, token } from './util.js';
+import { Bad, body, DAY, fail, int, iso, json, limit, now, place, token } from './util.js';
 import { claim, find, forget, gallery, LIVE } from './gallery.js';
 import { adminPage, claimed, claimPage, creatorPage, home, html, linkPage, missing, privacy, support, templatePage, terms } from './pages.js';
 import { available, PROVIDERS } from './providers.js';
@@ -19,7 +19,6 @@ const FEATURE = [[/^\/v1\/(creators|me|templates|claims)(\/|$)/, 'gallery'], [/^
 
 async function account(req, env, p, M) {
   if (!/^\/v1\/account(\/credits)?$/.test(p)) return null; const me = await user(req, env); await limit(env, 'account', me.id, 1200, 3600);
-  const iso = (d) => (d ? new Date(d).toISOString().replace(/\.\d+Z$/, 'Z') : null);
   if (p.endsWith('/credits') && M === 'GET') return json({ entries: (await rpc(env, 'credits', { user: me.id })).entries.map((e) => ({ ...e, at: iso(e.at) })) });
   if (p !== '/v1/account') return null; const c = await env.DB.prepare('SELECT id, handle, name FROM creators WHERE user_id = ?').bind(me.id).first();
   if (M === 'GET') { const a = await rpc(env, 'account', { user: me.id }); return json({ ...a, plan: { ...a.plan, until: iso(a.plan.until) }, email: me.email, handle: c?.handle ?? null, name: c?.name ?? null }); }
