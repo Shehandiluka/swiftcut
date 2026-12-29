@@ -82,12 +82,15 @@ import SwiftUI
         if editors.isEmpty {
             for (i, s) in vlog.options.shapes.enumerated() {
                 let x = i == 0 ? id : UUID(); if i > 0 { try FileManager.default.copyItem(at: Store.folder(id), to: Store.folder(x)) }      // the phone shares the copies' space until one of them changes
-                let p = vlog.project(x, s, name: i == 0 ? name : name + " " + s.rawValue); try Store.save(p); editors.append(Editor(p))
+                let p = vlog.project(x, s, name: i == 0 ? name : name + " " + s.rawValue); try Store.save(p); editors.append(Editor(p, asleep: i > 0))
             }
             kept = true
         } else { for e in editors { let p = vlog.project(e.project.id, e.project.aspect, name: e.project.name); e.pause(); e.edit { $0 = p } } }
         for e in editors { var v = vlog; v.options.shapes = [e.project.aspect]; try v.write(e.project.id) }
     }
+
+    /// Only the shape that is looked at is loaded.
+    func show(_ i: Int) { guard editors.indices.contains(i), i != shape else { return }; for (k, e) in editors.enumerated() where k != i { e.sleep() }; shape = i; editors[i].wake() }
 
     // MARK: changes
     func change(_ list: [VlogChange]) {
@@ -133,7 +136,7 @@ struct VlogView: View {
             case .pick: pick
             case .ask(let n): ask(n)
             case .making: making
-            case .review: if let e = m.editor { VlogReview(m: m, e: e, song: { choosing = true }, export: { exporting = true }, edit: { let p = e.project; e.saveNow(); r.launch(p) }).id(e.project.id) }
+            case .review: if let e = m.editor { VlogReview(m: m, e: e, song: { choosing = true }, export: { exporting = true }, edit: { let p = e.project; e.saveNow(); for x in m.editors { x.sleep() }; r.launch(p) }).id(e.project.id) }
             }
         }.background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text).errorAlert($m.problem)
         .sheet(isPresented: $choosing) { NavigationStack { MusicList { s in choosing = false; if m.step == .review { m.newSong(s) } else { m.set { $0.music = 0.8 }; Task { do { try await m.use(s) } catch { m.problem = error.localizedDescription } } } }.padding(.top, 8).background(Theme.surface.ignoresSafeArea()).foregroundStyle(Theme.text).navigationTitle("Music").navigationBarTitleDisplayMode(.inline) }.preferredColorScheme(.dark) }
@@ -246,7 +249,7 @@ private struct VlogReview: View {
                 if m.thinking { ProgressView().controlSize(.large).tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.5)) }
             }.padding(.horizontal, 18).frame(maxHeight: .infinity)
             Line(e: e, clock: e.clock)
-            if m.editors.count > 1 { Strip(Array(m.editors.indices), now: m.shape, name: { m.editors[$0].project.aspect.rawValue }) { e.pause(); m.shape = $0 }.padding(.bottom, 6) }
+            if m.editors.count > 1 { Strip(Array(m.editors.indices), now: m.shape, name: { m.editors[$0].project.aspect.rawValue }) { m.show($0) }.padding(.bottom, 6) }
             if let n = m.note { Text(n).font(.system(size: 13)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.bottom, 6).accessibilityIdentifier("vlogNote") }
             if !typing { board }
             HStack(spacing: 8) {

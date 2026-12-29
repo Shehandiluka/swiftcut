@@ -35,8 +35,13 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     private var previewWidth: CGFloat { let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue; return !hot && UserDefaults.standard.bool(forKey: "sharpPreview") ? 1080 : 540 }
     private var previewRate: Int32 { let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.fair.rawValue; return !hot && UserDefaults.standard.bool(forKey: "smoothPreview") ? 60 : 30 }
 
-    init(_ p: Project) {
-        project = p
+    /// An editor that isn't on the screen loads nothing: a phone can only decode a few videos at once.
+    private var asleep = false
+    func sleep() { guard !asleep else { return }; asleep = true; pause(); job?.cancel(); loading = nil; built = nil; builtKey = ""; player.replaceCurrentItem(with: nil) }
+    func wake() { guard asleep else { return }; asleep = false; refresh() }
+
+    init(_ p: Project, asleep: Bool = false) {
+        project = p; self.asleep = asleep
         player.actionAtItemEnd = .pause
         watcher = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] t in
             MainActor.assumeIsolated { guard let self, self.playing, !self.seeking else { return }; self.clock.t = min(t.seconds, self.project.duration) }
@@ -116,6 +121,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
         return (p.clips.map(k) + ["#"] + p.overlays.map(k) + a + ["\(p.duration)|\(p.duck ?? -1)|\(p.hiddenTracks?.map(\.rawValue).joined() ?? "")"]).joined(separator: ";")
     }
     private func refresh() {
+        guard !asleep else { return }
         let p = project, k = key(p)
         if let b = built, k == builtKey, let item = player.currentItem { item.videoComposition = b.video(p, width: previewWidth, fps: previewRate); return }
         job?.cancel()
