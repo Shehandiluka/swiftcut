@@ -37,4 +37,5 @@ Secrets `RUNWAY_API_KEY` and/or `FAL_KEY`, with a spending limit at the provider
 Secrets: `HASH_SECRET`*, `ADMIN_TOKEN`*, `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, `SUPABASE_JWT_SECRET` (old projects), `RUNWAY_API_KEY`, `FAL_KEY` (* always needed). Plain, in `wrangler.jsonc`: `BUNDLE_ID`, `STORE_SANDBOX`, `AI_DAILY_MAX`, `OFF` (features, models or providers to switch off), `MIN_APP`. App: `SWIFTCUT_API` in `project.yml`. For local work copy `server/.env.example` to `server/.dev.vars`.
 
 ## Day to day
+Cloudflare builds and deploys the server by itself on every push to the branch chosen under the Worker's Settings, Builds (now `v2`), from the folder `/server` with `npm run deploy`.
 Look at `/admin` daily: Apple expects reports to be answered within 24 hours. Watch the `jobs` numbers for failures and `cloudBytes` for cost.
