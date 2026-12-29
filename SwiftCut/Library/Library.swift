@@ -41,8 +41,14 @@ final class Library: @unchecked Sendable {
     var groups: Set<String> { Set(now().templates.map(\.group)) }
     func shelf(_ id: UUID) -> String? { now().templates.first { $0.uuid == id }?.group }
     /// Where AI voices come from for people without a key of their own; empty until that service exists.
-    var voice: URL? { now().voice.flatMap(URL.init(string:)).flatMap { u in u.scheme == "https" && (u.host == "swiftlabslk.com" || u.host?.hasSuffix(".swiftlabslk.com") == true) ? u : nil } }
-    var link: String { now().link.flatMap { $0.hasPrefix("https://") ? $0 : nil } ?? "https://shehandiluka.github.io/swiftcut/t/" }
+    var voice: URL? {
+        guard let s = now().voice, let u = URL(string: s), u.scheme == "https", let h = u.host else { return nil }
+        return h == "swiftlabslk.com" || h.hasSuffix(".swiftlabslk.com") ? u : nil
+    }
+    var link: String {
+        if let s = now().link, s.hasPrefix("https://") { return s }
+        return "https://shehandiluka.github.io/swiftcut/t/"
+    }
 
     private func fetch(_ path: String, limit: Int) async throws -> Data {
         var r = URLRequest(url: Library.base.appendingPathComponent(path)); r.timeoutInterval = 30

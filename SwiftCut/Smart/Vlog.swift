@@ -105,27 +105,32 @@ extension Vlog {
         if let f = await AutoEdit.face(u, at: at) { s.faceX = f.x; s.faceY = f.y }
         return s
     }
+    /// How good one frame is: sharp, neither dark nor burnt out, alive but not shaking.
+    private static func mark(_ px: [UInt8], _ w: Int, _ h: Int, _ t: Double, last: [UInt8], before: Double) -> Mark {
+        var edge = 0, sum = 0, move = 0
+        for y in stride(from: 1, to: h - 1, by: 2) { for x in stride(from: 1, to: w - 1, by: 2) {
+            let i = y * w + x, v = Int(px[i]), a = Int(px[i + 1]), b = Int(px[i + w]); edge += abs(v - a); edge += abs(v - b); sum += v
+            if !last.isEmpty { let l = Int(last[i]); move += abs(v - l) }
+        } }
+        let k = Double(max(1, (w / 2 - 1) * (h / 2 - 1)))
+        let light: Double = Double(sum) / k / 255, sharp: Double = min(1, Double(edge) / k / 22), motion: Double = Double(move) / k / 255
+        let lit: Double = 1 - min(1, abs(light - 0.48) * 1.8)
+        let lively: Double = motion < 0.12 ? min(1, motion * 14) : max(0, 1 - (motion - 0.12) * 6)
+        let jerk: Double = min(1, abs(motion - before) * 8)
+        var good: Double = sharp * 0.42; good += lit * 0.28; good += lively * 0.3; good -= jerk * 0.25
+        return Mark(t: t, good: max(0, good), move: motion, light: light)
+    }
     /// Six looks a second. Of a long clip five stretches are watched, spread over all of it.
     static func marks(_ u: URL, length: Double) async throws -> [Mark] {
-        let parts: [(Double, Double)] = length <= 40 ? [(0, length)] : (0..<5).map { i in (Double(i) * (length - 8) / 4, 8) }
+        var parts: [(Double, Double)] = [(0, length)]
+        if length > 40 { let gap: Double = (length - 8) / 4; parts = []; for i in 0..<5 { parts.append((gap * Double(i), 8)) } }
         var out: [Mark] = []
         for (from, len) in parts {
             var last: [UInt8] = [], seen = -1.0, before = 0.0
-            try await Frames.grey(u, from: from, length: len, width: 96) { px, w, h, t in
+            try await Frames.grey(u, from: from, length: len, width: 96) { (px: [UInt8], w: Int, h: Int, t: Double) -> Bool in
                 if t - seen < 0.16 { return true }
-                seen = t; var edge = 0, sum = 0, move = 0
-                for y in stride(from: 1, to: h - 1, by: 2) { for x in stride(from: 1, to: w - 1, by: 2) {
-                    let i = y * w + x, v = Int(px[i])
-                    edge += abs(v - Int(px[i + 1])); edge += abs(v - Int(px[i + w])); sum += v
-                    if !last.isEmpty { move += abs(v - Int(last[i])) }
-                } }
-                let k = Double(max(1, (w / 2 - 1) * (h / 2 - 1)))
-                let light: Double = Double(sum) / k / 255, sharp: Double = min(1, Double(edge) / k / 22), motion: Double = Double(move) / k / 255
-                let lit: Double = 1 - min(1, abs(light - 0.48) * 1.8)
-                let lively: Double = motion < 0.12 ? min(1, motion * 14) : max(0, 1 - (motion - 0.12) * 6)
-                let jerk: Double = min(1, abs(motion - before) * 8)
-                var good: Double = sharp * 0.42; good += lit * 0.28; good += lively * 0.3; good -= jerk * 0.25
-                out.append(Mark(t: t, good: max(0, good), move: motion, light: light)); last = px; before = motion; return true
+                let m: Mark = Vlog.mark(px, w, h, t, last: last, before: before)
+                seen = t; last = px; before = m.move; out.append(m); return true
             }
         }
         return out.sorted { $0.t < $1.t }
