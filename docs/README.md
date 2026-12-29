@@ -16,4 +16,5 @@
 | [deployment/deploy.md](deployment/deploy.md) | From nothing to a running service, with environment variables |
 | [deployment/rollback.md](deployment/rollback.md) | Going back |
 | [testing/testing.md](testing/testing.md) | How to run every test, and what isn't tested |
+| [release/report-2.0.md](release/report-2.0.md) | What 2.0 has and lacks |
 | [release/checklist.md](release/checklist.md) | Repeatable release steps |
