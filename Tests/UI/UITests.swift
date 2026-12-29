@@ -74,4 +74,15 @@ final class UITests: XCTestCase {
         start("-english", "-nopicker")
         app.buttons["new"].tap(); sleep(2); shot("21-empty"); app.buttons["close"].tap(); sleep(1); shot("22-home-english")
     }
+    /// The vlog from the first question to a change.
+    func testVlog() {
+        start("-vlog", "-sinhala"); app.tabBars.buttons["Create"].tap(); app.buttons["createVlog"].tap()
+        let next = app.buttons["vlogNext"]; XCTAssertTrue(next.waitForExistence(timeout: 90)); sleep(1); shot("60-vlog-length")
+        for i in 1...4 { next.tap(); sleep(1); if i == 1 { app.buttons["දෙකම"].tap(); sleep(1) }; if i == 4 { sleep(1) }; shot("6\(i)-vlog-question") }
+        next.tap(); sleep(1); app.textFields["vlogTitle"].tap(); app.textFields["vlogTitle"].typeText("Upcountry"); shot("65-vlog-words"); next.tap(); sleep(2); shot("66-vlog-making")
+        XCTAssertTrue(app.buttons["vlogExport"].waitForExistence(timeout: 300)); sleep(4); shot("67-vlog-review")
+        app.buttons["16:9"].firstMatch.tap(); sleep(3); shot("68-vlog-wide"); app.buttons["9:16"].firstMatch.tap(); sleep(1)
+        app.textFields["vlogAsk"].tap(); app.textFields["vlogAsk"].typeText("remove clip 2\n"); sleep(5); shot("69-vlog-changed"); XCTAssertTrue(app.buttons["vlogUndo"].exists)
+        app.buttons["vlogEdit"].tap(); XCTAssertTrue(app.buttons["Export"].waitForExistence(timeout: 30)); sleep(4); shot("69b-vlog-editor")
+    }
 }

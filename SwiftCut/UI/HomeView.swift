@@ -16,9 +16,9 @@ struct HomeView: View {
                 if let u = exports.unfinished, !exports.busy { resume(u) }
                 hero
                 HStack(spacing: 8) {
+                    quick("Vlog", "figure.walk.motion") { r.cover = .vlog(nil) }
                     quick("One-tap edit", "wand.and.stars") { r.start(.auto) }
                     quick("Photo beat", "music.quarternote.3") { r.cover = .beats }
-                    quick("Captions", "captions.bubble") { r.start(.captions) }
                     quick("Ad maker", "tag") { r.cover = .ad }
                 }.padding(.horizontal, 18).padding(.top, 12)
                 if !r.projects.isEmpty {
@@ -102,6 +102,7 @@ struct CreateView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Title("Create").frame(height: 50)
                 big("Start editing", L("Professional editor එකේ මුල ඉඳන්", "The full editor, from the beginning"), "scissors", Theme.accent) { r.start() }
+                big("Vlog", L("දවසේ clips ඔක්කොම දාන්න, ලෑස්ති vlog එකක් ගන්න", "All of the day's clips in, a finished vlog out"), "figure.walk.motion", Theme.raised, id: "createVlog") { r.cover = .vlog(nil) }
                 HStack(spacing: 10) {
                     tile("Photos to music", L("ෆොටෝ සින්දුවේ beat එකට", "Photos on the beat of a song"), "music.quarternote.3") { r.cover = .beats }
                     tile("Use a template", L("ලෑස්ති රිද්මයකට ඔයාගේ clips", "A ready rhythm for your clips"), "rectangle.stack") { r.tab = .templates }
@@ -124,7 +125,7 @@ struct CreateView: View {
             }.padding(.horizontal, 18).padding(.bottom, 34)
         }.background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text)
     }
-    private func big(_ n: String, _ d: String, _ i: String, _ c: Color, _ a: @escaping () -> Void) -> some View { Button { Haptic.select(); a() } label: { HStack(spacing: 15) { Image(systemName: i).font(.system(size: 24, weight: .semibold)); VStack(alignment: .leading, spacing: 3) { Text(n).font(.system(size: 19, weight: .semibold)); Text(d).font(.system(size: 13)).opacity(0.8) }; Spacer() }.foregroundStyle(.white).padding(.horizontal, 18).frame(minHeight: 88).background(c, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) }.buttonStyle(Press()).accessibilityIdentifier("createEdit") }
+    private func big(_ n: String, _ d: String, _ i: String, _ c: Color, id: String = "createEdit", _ a: @escaping () -> Void) -> some View { Button { Haptic.select(); a() } label: { HStack(spacing: 15) { Image(systemName: i).font(.system(size: 24, weight: .semibold)); VStack(alignment: .leading, spacing: 3) { Text(n).font(.system(size: 19, weight: .semibold)); Text(d).font(.system(size: 13)).opacity(0.8) }; Spacer() }.foregroundStyle(.white).padding(.horizontal, 18).frame(minHeight: 88).background(c, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) }.buttonStyle(Press()).accessibilityIdentifier(id) }
     private func tile(_ n: String, _ d: String, _ i: String, _ a: @escaping () -> Void) -> some View { Button { Haptic.select(); a() } label: { VStack(alignment: .leading, spacing: 0) { Image(systemName: i).font(.system(size: 22)); Spacer(minLength: 16); Text(n).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85); Text(d).font(.system(size: 12)).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 4) }.padding(15).frame(maxWidth: .infinity, minHeight: 132, alignment: .leading).background(Theme.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous)) }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel(n).accessibilityAddTraits(.isButton) }
     private func row(_ n: String, _ d: String, _ i: String, _ a: @escaping () -> Void) -> some View { Button { Haptic.select(); a() } label: { Label2(icon: i, title: n, detail: d).frame(minHeight: 62) }.buttonStyle(Press()).accessibilityElement(children: .ignore).accessibilityLabel(n).accessibilityAddTraits(.isButton) }
 }

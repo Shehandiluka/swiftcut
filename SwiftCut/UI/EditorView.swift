@@ -318,7 +318,7 @@ private struct FullPreview: View {
 }
 
 // MARK: the picture, with fingers on it
-private struct Screen: UIViewRepresentable {
+struct Screen: UIViewRepresentable {
     let player: AVPlayer
     var fit = false
     final class V: UIView { override class var layerClass: AnyClass { AVPlayerLayer.self } }

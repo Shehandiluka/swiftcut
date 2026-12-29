@@ -110,7 +110,7 @@ enum ProjectFile {
     }
     /// Every file a project uses. Anything else in its folder is left over from edits that were undone.
     static func used(_ p: Project) -> Set<String> {
-        var s: Set<String> = [main, previous, first, "project.damaged.json"]
+        var s: Set<String> = [main, previous, first, "project.damaged.json", Vlog.file]
         for c in p.clips + p.overlays { s.insert(c.media.file); if let f = c.sound?.file { s.insert(f) }; if let f = c.stab?.file { s.insert(f) }; if let f = c.pro.grade.lut { s.insert(f) } }
         for a in p.audios { s.insert(a.file); if let f = a.sound?.file { s.insert(f) }; s.insert(a.file + ".beats.json") }
         return s

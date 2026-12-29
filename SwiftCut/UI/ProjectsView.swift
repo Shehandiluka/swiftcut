@@ -55,6 +55,7 @@ struct ProjectsView: View {
             HStack(spacing: 0) {
                 Button { r.resume(p) } label: { Row(p: p, state: sync.state(p.id)) }.buttonStyle(Press())
                 Menu {
+                    if FileManager.default.fileExists(atPath: Vlog.url(p.id).path) { Button { r.cover = .vlog(p.id) } label: { Label(L("Vlog එක වෙනස් කරන්න", "Change the vlog"), systemImage: "figure.walk.motion") } }
                     Button { newName = p.name; renaming = p } label: { Label("Rename", systemImage: "pencil") }
                     Button { attempt { _ = try Store.duplicate(p) } } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
                     if sync.state(p.id) == .conflict { Button { conflict = p.id } label: { Label(L("Versions දෙක විසඳන්න", "Resolve versions"), systemImage: "arrow.triangle.branch") } }

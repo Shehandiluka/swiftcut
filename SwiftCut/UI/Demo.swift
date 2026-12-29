@@ -3,6 +3,24 @@ import UIKit
 /// Test runs only: starts the app with a finished project made of drawn scenes. Does nothing without the -demo argument.
 enum Demo {
     private(set) static var project: Project?
+    /// A day's worth of made-up clips, for looking at the vlog screens without anyone's own videos.
+    static var vlog: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-vlog")
+        #else
+        return false
+        #endif
+    }
+    static func day(into id: UUID) async -> [Media]? {
+        #if DEBUG
+        return await Task.detached { () -> [Media]? in
+            var out: [Media] = []; for k in 0..<4 { if let m = try? media(id, k, seconds: 6) { out.append(m) } }
+            for k in 0..<4 { if let u = Samples.url(k), let m = try? Store.importImage(u, into: id) { out.append(m) } }; return out
+        }.value
+        #else
+        return nil
+        #endif
+    }
     static func prepare() {
         #if DEBUG
         let a = ProcessInfo.processInfo.arguments
