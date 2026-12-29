@@ -25,7 +25,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     private var undos: [Project] = [], redos: [Project] = []
     private var before: Project?               // the project as it was when a drag began
     private var built: Built?, builtKey = "", job: Task<Void, Never>?
-    private var watcher: Any?, ended: AnyCancellable?
+    private var watcher: Any?, ended: AnyCancellable?, loading: AnyCancellable?
     private var seeking = false, wanted: Double?
     private var saver: Task<Void, Never>?
     enum Saving: Equatable { case saved, saving, failed(String) }
@@ -54,7 +54,7 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
     func close() {
         pause(); job?.cancel(); saver?.cancel()
         if let w = watcher { player.removeTimeObserver(w); watcher = nil }
-        player.replaceCurrentItem(with: nil)
+        loading = nil; player.replaceCurrentItem(with: nil)
         watching = []
         if project.isEmpty && undos.isEmpty { Store.delete(project.id) } else { saveNow() }
     }
@@ -130,10 +130,16 @@ final class Clock: ObservableObject { @Published var t = 0.0 }
                 item.videoComposition = b.video(self.project, width: self.previewWidth, fps: self.previewRate)
                 item.audioMix = b.mix; item.audioTimePitchAlgorithm = .timeDomain
                 self.player.replaceCurrentItem(with: item)
+                self.loading = item.publisher(for: \.status).filter { $0 == .readyToPlay }.first().receive(on: DispatchQueue.main).sink { [weak self] _ in MainActor.assumeIsolated { self?.repaint() } }
                 self.seeking = false; self.seek(self.clock.t)
                 if self.playing { self.player.play() }
             } catch is CancellationError {} catch { self?.problem = error.localizedDescription }
         }
+    }
+    /// Draws the still picture once more. A video that is loaded but was never played can otherwise stay black.
+    func repaint() {
+        guard !playing, let b = built, let item = player.currentItem else { return }
+        item.videoComposition = b.video(project, width: previewWidth, fps: previewRate); seek(clock.t)
     }
     func seek(_ t: Double) {
         let t = min(max(0, t), project.duration)

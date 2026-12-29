@@ -3,6 +3,12 @@ import XCTest
 final class UITests: XCTestCase {
     var app: XCUIApplication!
     func shot(_ n: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+    /// Whether the middle of the screen holds a picture and not just black.
+    func lit(_ why: String) {
+        guard let i = XCUIScreen.main.screenshot().image.cgImage, let g = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return XCTFail(why) }
+        let w = CGFloat(i.width), h = CGFloat(i.height), r = CGRect(x: w * 0.42, y: h * 0.2, width: w * 0.16, height: h * 0.05); guard let c = i.cropping(to: r) else { return XCTFail(why) }
+        g.interpolationQuality = .medium; g.draw(c, in: CGRect(x: 0, y: 0, width: 1, height: 1)); let p = g.data!.assumingMemoryBound(to: UInt8.self); XCTAssertGreaterThan(Int(p[0]) + Int(p[1]) + Int(p[2]), 90, why)
+    }
     func start(_ a: String...) { continueAfterFailure = false; app = XCUIApplication(); app.launchArguments = a; app.launch() }
     func tap(_ label: String) {
         let b = app.buttons[label].firstMatch
@@ -80,9 +86,9 @@ final class UITests: XCTestCase {
         let next = app.buttons["vlogNext"]; XCTAssertTrue(next.waitForExistence(timeout: 90)); sleep(1); shot("60-vlog-length")
         for i in 1...4 { next.tap(); sleep(1); if i == 1 { app.buttons["දෙකම"].tap(); sleep(1) }; if i == 4 { sleep(1) }; shot("6\(i)-vlog-question") }
         next.tap(); sleep(1); app.textFields["vlogTitle"].tap(); app.textFields["vlogTitle"].typeText("Upcountry"); shot("65-vlog-words"); next.tap(); sleep(2); shot("66-vlog-making")
-        XCTAssertTrue(app.buttons["vlogExport"].waitForExistence(timeout: 300)); sleep(4); shot("67-vlog-review")
+        XCTAssertTrue(app.buttons["vlogExport"].waitForExistence(timeout: 300)); sleep(4); shot("67-vlog-review"); lit("the vlog plays")
         app.buttons["16:9"].firstMatch.tap(); sleep(8); shot("68-vlog-wide"); app.buttons["9:16"].firstMatch.tap(); sleep(1)
         app.textFields["vlogAsk"].tap(); app.textFields["vlogAsk"].typeText("remove clip 2\n"); sleep(5); shot("69-vlog-changed"); XCTAssertTrue(app.buttons["vlogUndo"].exists)
-        app.buttons["vlogEdit"].tap(); XCTAssertTrue(app.buttons["Export"].waitForExistence(timeout: 30)); sleep(12); shot("69b-vlog-editor")
+        app.buttons["vlogEdit"].tap(); XCTAssertTrue(app.buttons["Export"].waitForExistence(timeout: 30)); sleep(12); shot("69b-vlog-editor"); lit("the editor shows the vlog")
     }
 }
