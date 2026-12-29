@@ -6,6 +6,7 @@
 | [product/project-format.md](product/project-format.md) | How a project is stored, versions, recovery, cloud manifest |
 | [product/template-format.md](product/template-format.md) | The template JSON; the schema itself is [`spec/template.schema.json`](../spec/template.schema.json) |
 | [product/beat-map.md](product/beat-map.md) | Audio analysis and beat synchronisation |
+| [product/vlog.md](product/vlog.md) | How a day of clips becomes a vlog |
 | [product/music-licensing.md](product/music-licensing.md) | What a track needs before it may be offered |
 | [backend/api.md](backend/api.md) | Every address of the server |
 | [backend/ai-providers.md](backend/ai-providers.md) | AI video and text: how jobs run, how to add a provider |
