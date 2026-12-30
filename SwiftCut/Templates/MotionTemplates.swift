@@ -65,6 +65,6 @@ extension BeatSync {
         var from = first
         if let d = drop(map) { from = map.beats[d].t - Double(before) * beat; while from < floor - 0.05 { from += beat * 4 } }
         var at = 0.0; let marks = p.clips.map { c -> Double in at += c.duration / own * beat; return at }
-        return (fit(p, marks: marks), from)
+        return (fit(p, marks: marks), max(floor, from))
     }
 }

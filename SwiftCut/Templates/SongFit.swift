@@ -37,8 +37,10 @@ enum SongFit {
         var p = Project(name: song.name); p.id = id; p.aspect = aspect
         p.clips = t.slots.enumerated().map { Template.fit(pics[$0.offset % pics.count], $0.element, round: $0.offset / pics.count) }
         if look != .none { for i in p.clips.indices { p.clips[i].look = look } }
-        let m = map.starting(at: floor); var from = max(floor, m.beats.first(where: \.downbeat)?.t ?? floor)
+        let m = map.starting(at: floor), first = max(floor, m.beats.first(where: \.downbeat)?.t ?? floor); var from = first
         if let f = BeatSync.follow(p, t, m, floor: floor) { p = f.project; from = f.from }
+        // A drop near the end of a short song would leave hardly any video: then it begins where the song does.
+        if song.total - from < min(p.mainEnd, (song.total - floor) * 0.7) { from = first }
         from = min(max(0, from), max(0, song.total - 2)); cut(&p, to: song.total - from)
         var a = song; a.start = 0; a.sourceStart = from; a.duration = min(max(0.2, a.total - from), p.mainEnd); a.fadeOut = min(1, a.duration / 5); BeatSync.mark(&a, map); p.audios = [a]
         if let x = SongTemplate.lyrics(words, map, songFrom: from, start: p.clips.first?.duration ?? 0, end: p.mainEnd - 0.4) { p.texts.append(x) }
@@ -51,7 +53,7 @@ enum SongFit {
         for c in p.clips {
             let left = end - at; if left < 0.15 { break }
             if c.duration <= left + 0.02 { kept.append(c) } else { kept.append(c.split(at: left)?.0 ?? c); break }
-            at += c.duration - c.transition.duration
+            at += c.duration - (c.transition.kind == .none ? 0 : c.transition.duration)
         }
         if let l = kept.indices.last { kept[l].transition = Transition() }; p.clips = kept
     }
