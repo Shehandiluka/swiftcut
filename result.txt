@@ -1,0 +1,63 @@
+Xcode 26.3
+Build version 17C529
+BUILD OK
+/Users/runner/work/swiftcut/swiftcut/SwiftCut/Engine/Builder.swift:211:77: warning: capture of 'ex' with non-Sendable type 'AVAssetExportSession' in a '@Sendable' closure; this is an error in the Swift 6 language mode
+/Users/runner/work/swiftcut/swiftcut/SwiftCut/Engine/Compositor.swift:246:9: warning: stored property 'requiredSourceTrackIDs' of 'Sendable'-conforming class 'Instruction' has non-Sendable type '[NSValue]?'
+/Users/runner/work/swiftcut/swiftcut/SwiftCut/Engine/Export.swift:84:23: warning: capture of 'i' with non-Sendable type 'AVAssetWriterInput' in a '@Sendable' closure
+/Users/runner/work/swiftcut/swiftcut/SwiftCut/Engine/Export.swift:86:42: warning: capture of 'o' with non-Sendable type 'AVAssetReaderOutput' in a '@Sendable' closure
+/Users/runner/work/swiftcut/swiftcut/SwiftCut/Model/Store.swift:55:25: warning: 'hasMediaCharacteristic' was deprecated in iOS 16.0: Use load(.mediaCharacteristics) instead
+/Users/runner/work/swiftcut/swiftcut/Tests/Unit/RenderTests.swift:111:46: warning: reference to captured var 'p' in concurrently-executing code; this is an error in the Swift 6 language mode
+Test Case '-[UnitTests.MotionTemplateTests testAllAreThere]' passed (0.467 seconds).
+Test Case '-[UnitTests.MotionTemplateTests testChoreography]' passed (0.006 seconds).
+MOTION 0 757 ms
+MOTION 1 109 ms
+MOTION 2 49 ms
+MOTION 3 95 ms
+MOTION 4 1453 ms
+MOTION 5 381 ms
+MOTION 6 52 ms
+MOTION 7 489 ms
+MOTION 8 72 ms
+MOTION 9 363 ms
+MOTION 10 353 ms
+MOTION 11 211 ms
+MOTION 12 109 ms
+MOTION 13 85 ms
+MOTION 14 1706 ms
+MOTION 15 303 ms
+MOTION 16 88 ms
+MOTION 17 77 ms
+MOTION 18 66 ms
+MOTION 19 42 ms
+MOTION 20 43 ms
+MOTION 21 50 ms
+MOTION 22 40 ms
+MOTION 23 78 ms
+MOTION 24 44 ms
+MOTION 25 33 ms
+MOTION 26 41 ms
+MOTION 27 125 ms
+MOTION 28 133 ms
+MOTION 29 75 ms
+Test Case '-[UnitTests.MotionTemplateTests testDrawing]' passed (98.003 seconds).
+MOTION export 264.9 s for 13.7 s
+Test Case '-[UnitTests.MotionTemplateTests testExport]' passed (265.885 seconds).
+DROP bpm 126.0 at 3.7964625850340137, expected 3.8095238095238093
+DROP drop-phonk 130.0 3.6919727891156464
+DROP drop-love 92.0 5.2128798185941045
+DROP drop-sky 139.75 3.4249433106575964
+DROP drop-raja 104.0 4.609160997732427
+DROP drop-baila 126.0 3.7964625850340137
+Test Case '-[UnitTests.MotionTemplateTests testFollowsAnotherSong]' passed (44.082 seconds).
+Test Case '-[UnitTests.MotionTemplateTests testPace]' passed (0.008 seconds).
+Test Case '-[UnitTests.MotionTemplateTests testReadyTemplatesOnAnySong]' passed (30.491 seconds).
+DROP song drop-phonk bpm 130.0 slots 18 from 0.023219954648526078
+DROP song drop-baila bpm 126.0 slots 18 from 0.010158730158730145
+DROP song beat bpm 120.25 slots 18 from 0.0
+DROP song calm bpm 72.0 slots 11 from 0.8359183673469388
+DROP song baila bpm 126.0 slots 16 from 0.9520181405895691
+Test Case '-[UnitTests.MotionTemplateTests testTemplateFromASong]' passed (16.292 seconds).
+	 Executed 8 tests, with 0 failures (0 unexpected) in 455.233 (455.252) seconds
+	 Executed 8 tests, with 0 failures (0 unexpected) in 455.233 (455.294) seconds
+	 Executed 8 tests, with 0 failures (0 unexpected) in 455.233 (455.302) seconds
+RUN 59 fad844697ae9758bac65740afa64f2629aa4eb46
