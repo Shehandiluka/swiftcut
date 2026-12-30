@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 /// Where the app is and what is open over it.
 @MainActor final class Router: ObservableObject {
     enum Tab: Hashable { case home, templates, create, projects, profile }
-    enum Cover: Identifiable { case template(Template), ad, camera, beats, feed, vlog(UUID?), studio, premium, creator(String); var id: String { switch self { case .vlog(let i): return "vlog" + (i?.uuidString ?? ""); case .template(let t): return "t" + t.id.uuidString; case .ad: return "ad"; case .camera: return "camera"; case .beats: return "beats"; case .studio: return "studio"; case .premium: return "premium"; case .creator(let h): return "@" + h } } }
+    enum Cover: Identifiable { case template(Template), ad, camera, beats, feed, vlog(UUID?), studio, premium, creator(String); var id: String { switch self { case .vlog(let i): return "vlog" + (i?.uuidString ?? ""); case .template(let t): return "t" + t.id.uuidString; case .ad: return "ad"; case .camera: return "camera"; case .beats: return "beats"; case .feed: return "feed"; case .studio: return "studio"; case .premium: return "premium"; case .creator(let h): return "@" + h } } }
     struct Opening: Identifiable { var project: Project; var intent = Intent.none; var id: UUID { project.id } }
     @Published var tab = Tab.home
     @Published var open: Opening?
