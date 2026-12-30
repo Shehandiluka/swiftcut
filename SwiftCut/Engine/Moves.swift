@@ -112,6 +112,45 @@ enum Moves {
         return (p, g)
     }
 
+    // MARK: the score
+    static func cue(_ s: [String: [[Double]]], _ ch: String, _ t: Double) -> Double {
+        guard let l = s[ch], let first = l.first, let last = l.last else { return Move.rest[ch] ?? 0 }
+        if t <= first[0] { return first[1] }; if t >= last[0] { return last[1] }
+        var lo = 0, hi = l.count - 1; while hi - lo > 1 { let m = (lo + hi) / 2; if l[m][0] <= t { lo = m } else { hi = m } }
+        let a = l[lo], b = l[hi], f = (t - a[0]) / max(1e-5, b[0] - a[0]); let e: Double
+        switch Int(b[2]) { case 1: e = out(f, 5); case 2: e = gone(f, 5); case 3: e = 0; case 4: e = soft(f); default: e = f }
+        return a[1] + (b[1] - a[1]) * e
+    }
+    static func scored(_ s: [String: [[Double]]]?, _ t: Double) -> Spot {
+        guard let s else { return Spot() }; let j = cue(s, "j", t)
+        func n(_ q: Double, _ o: Double) -> Double { sin(t * q + o) + 0.6 * sin(t * q * 1.73 + o * 2.1) }
+        return Spot(x: cue(s, "x", t) + 0.011 * j * n(61, 1), y: cue(s, "y", t) + 0.013 * j * n(53, 2), rz: cue(s, "r", t) + 0.7 * j * n(47, 3), s: cue(s, "s", t) * (1 + 0.012 * abs(j)))
+    }
+    /// Mirror, blur, exposure, contrast, colour, tint and haze, in that order.
+    private static func grade(_ i: CIImage, _ s: [String: [[Double]]], _ t: Double, _ size: CGSize) -> CIImage {
+        var img = i; let c = CGRect(origin: .zero, size: size); func v(_ k: String) -> Double { cue(s, k, t) }
+        let m = min(1, v("m")); if m > 0.01 { let o = img.transformed(by: CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: size.width, ty: 0)); img = m > 0.99 ? o : ImageWork.fade(o, m).composited(over: img).cropped(to: c) }
+        let b = v("b"); if b > 0.01 {
+            let f = CIFilter.motionBlur(); f.inputImage = img.clampedToExtent(); f.radius = Float(size.height * 0.034 * b); f.angle = .pi / 2
+            img = (f.outputImage ?? img).applyingGaussianBlur(sigma: Double(size.width) * 0.011 * b).cropped(to: c)
+        }
+        let sat = v("c"); if abs(sat - 1) > 0.01 { img = ImageWork.controls(img, Float(sat), 1) }
+        let g = v("g"), k = v("k"), gain = g * k, lift = 0.32 - 0.32 * k; if abs(gain - 1) > 0.005 || abs(lift) > 0.003 { img = clamp(ImageWork.matrix(img, r: (gain, gain, gain), bias: (lift, lift, lift))) }
+        let tr = v("tr"), tg = v("tg"), tb = v("tb"), d = min(1, v("d")), top = max(0.01, tr, tg, tb)
+        let plain = abs(tr - 1) + abs(tg - 1) + abs(tb - 1) > 0.01 ? clamp(ImageWork.matrix(img, r: (tr, tg, tb), bias: (0, 0, 0))) : img
+        if d > 0.01 {
+            // Dark to colour to nearly white, by how light the picture is there.
+            let u = [tr / top, tg / top, tb / top], grey = clamp(ImageWork.matrix(ImageWork.controls(img, 0, 1), r: (1.7, 1.7, 1.7), bias: (-0.34, -0.34, -0.34))), p = CIFilter.colorPolynomial(); p.inputImage = grey
+            // u·(0.13(1−v) + 1.5v(1−v)) + (0.22u + 0.74)v²
+            func q(_ u: Double) -> CIVector { CIVector(x: 0.13 * u, y: 1.37 * u, z: 0.74 - 1.28 * u, w: 0) }
+            p.redCoefficients = q(u[0]); p.greenCoefficients = q(u[1]); p.blueCoefficients = q(u[2]); p.alphaCoefficients = CIVector(x: 0, y: 1, z: 0, w: 0)
+            let two = clamp(p.outputImage ?? grey); img = d > 0.99 ? two : ImageWork.fade(two, d).composited(over: plain).cropped(to: c)
+        } else { img = plain }
+        let w = min(1, v("w")); if w > 0.003 { let q = (0.588 + 0.412 * w) * w; img = ImageWork.matrix(img, r: (1 - w, 1 - w, 1 - w), bias: (q, q, q)) }
+        return img.cropped(to: c)
+    }
+    private static func clamp(_ i: CIImage) -> CIImage { let f = CIFilter.colorClamp(); f.inputImage = i; return f.outputImage ?? i }
+
     // MARK: one clip at one moment
     struct Still { var id: String; var big: MTLTexture; var wide: Double; var tall: Double; var focus: CGPoint
         var ratio: Double { wide / max(1, tall) } }
@@ -126,7 +165,7 @@ enum Moves {
             var p = stay ? hold(m.hold, part(x), x, w, seed: index) : Spot()
             if m.enter != .none { p = p + swing(m.enter, 1 - (m.enter == .pop ? back(x / Te) : out(x / Te)), going: false) }
             if m.leave != .none { p = p + swing(m.leave, gone((x - (L - Tl)) / Tl), going: true) }
-            return p + kicks(m.hits, x).0 + Spot(x: pose.x, y: pose.y * A, rz: pose.rotation, s: pose.scale)
+            return p + scored(m.score, x) + kicks(m.hits, x).0 + Spot(x: pose.x, y: pose.y * A, rz: pose.rotation, s: pose.scale)
         }
         func plate(_ tex: MTLTexture?, _ hx: Double, _ hy: Double, _ at: (Double) -> simd_double3x3) -> Stagehand.Plate {
             var p = Stagehand.Plate(texture: tex, half: SIMD2(Float(hx), Float(hy)), open: f(at(moments[0])), middle: f(at(moments[1])), close: f(at(moments[2]))); p.most = most; return p
@@ -261,7 +300,7 @@ enum Moves {
         }
         var corners = Stagehand.Plate(texture: nil, half: SIMD2(1, 1), open: matrix_identity_float3x3, middle: matrix_identity_float3x3, close: matrix_identity_float3x3); corners.kind = 2; corners.alpha = 0.38; plates.append(corners)
         guard let img = Stagehand.shared.draw(plates, size: size) else { return nil }
-        return light(img, g, size)
+        return light(m.score.map { grade(img, $0, t, size) } ?? img, g, size)
     }
     /// What the beat does to the light.
     private static func light(_ i: CIImage, _ g: Glow, _ size: CGSize) -> CIImage {

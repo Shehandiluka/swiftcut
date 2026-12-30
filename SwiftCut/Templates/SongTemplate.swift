@@ -49,6 +49,16 @@ enum SongTemplate {
         var at = Double(start), slots: [Template.Slot] = []
         for s in shots {
             let a = time(at), b = time(at + s.beats); var v = Move(stage: s.stage, enter: s.enter, leave: s.leave, hold: s.hold, power: s.power, count: s.count)
+            // The cues that come at once are what the eye hears: each is moved onto the nearest thing in the song.
+            var pins: [(beat: Double, t: Double)] = []
+            for q in Set((s.score?["g"] ?? []).filter { $0[2] == 3 && $0[0] > 0.3 && $0[0] < s.beats - 0.3 }.map { $0[0] }).sorted() {
+                let want = time(at + q); if let n = m.onsets.min(by: { abs($0 - want) < abs($1 - want) }), abs(n - want) < beat * 0.2, n - a > (pins.last?.t ?? 0) + 0.05 { pins.append((q, n - a)) }
+            }
+            func when(_ q: Double) -> Double {
+                let l = [(beat: 0.0, t: 0.0)] + pins + [(beat: s.beats, t: b - a)]; guard let i = l.firstIndex(where: { q <= $0.beat }), i > 0 else { return q <= 0 ? 0 : b - a }
+                let u = l[i - 1], w = l[i]; return u.t + (w.t - u.t) * (q - u.beat) / max(0.001, w.beat - u.beat)
+            }
+            v.score = s.score?.mapValues { $0.map { [when($0[0]), $0[1], $0[2]] } }
             v.hits = s.hits.map { h -> Move.Hit in
                 let from = max(0, time(at + h.t) - a); return Move.Hit(t: from, kind: h.kind, power: h.power, length: h.length.map { max(0.02, time(at + h.t + $0) - a - from) })
             }
@@ -63,9 +73,16 @@ enum SongTemplate {
         for s in l where sum < n - 0.01 { var x = s; x.beats = min(s.beats, n - sum); out.append(x); sum += x.beats }
         guard let k = out.indices.last else { return out }
         let old = out[k].beats, all = old + n - sum; out[k].beats = all
-        out[k].hits.removeAll { $0.kind == .fadeout || $0.kind == .dust || $0.t > all - 1 }
-        for q in stride(from: (old / 4).rounded(.up) * 4, to: all - 1, by: 4) { out[k].hits.append(.init(t: q, kind: .bloom, power: 0.9)) }
-        out[k].hits += [.init(t: 0, kind: .dust, power: 1, length: all), .init(t: max(0, all - 3), kind: .fadeout, power: 1, length: min(3, all))]; return out
+        out[k].hits.removeAll { $0.kind == .dust || $0.t > all - 1 }; out[k].hits.append(.init(t: 0, kind: .dust, power: 1, length: all))
+        // One bar of the score, played again for as long as the picture stays; the light goes down at the very end.
+        for (c, cues) in out[k].score ?? [:] {
+            var x = cues.filter { $0[0] < min(old, all) - (c == "g" ? 2.61 : 0) }; let bar = cues.filter { $0[0] >= 3.98 && $0[0] < 7.98 && (c != "g" || $0[0] < old - 2.61) }
+            if all > old + 1, !bar.isEmpty { x.removeAll { $0[0] >= old - 4.02 }; var o = old - 8; while o + 4 < all - 2 { x += bar.map { [$0[0] + o, $0[1], $0[2]] }; o += 4 } }
+            x = x.filter { $0[0] < all - 0.05 }
+            if c == "g" { x.removeAll { $0[0] > all - 2.62 }; x += [[all - 2.6, 1, 0], [all - 0.3, 0, 4]] } else if let l = x.last, let rest = Move.rest[c], l[1] != rest { x.append([min(all, l[0] + 0.3), rest, 1]) }
+            out[k].score?[c] = x
+        }
+        return out
     }
     /// Two phrases that weren't written for each other: the second comes in the way the first goes out.
     private static func join(_ a: inout [MotionTemplates.Shot], _ b: inout [MotionTemplates.Shot]) {

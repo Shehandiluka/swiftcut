@@ -29,8 +29,9 @@ final class MotionTemplateTests: XCTestCase {
     func testDrawing() throws {
         XCTAssertTrue(Stagehand.shared.isReady); let s = CGSize(width: 270, height: 480)
         for (n, t) in MotionTemplates.all.enumerated() {
+            let part = MotionTemplates.moody.contains(t.id) ? 0.4 : 1.0       // most of a mood happens in its opening
             let scene = TemplateMotion.scene(t); var sheet = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: s.width * 12, height: s.height)); let from = Date()
-            for k in 0..<12 { let i = scene.render(at: t.length * (Double(k) + 0.35) / 12, size: s) { _ in nil }; sheet = i.transformed(by: CGAffineTransform(translationX: CGFloat(k) * s.width, y: 0)).composited(over: sheet) }
+            for k in 0..<12 { let i = scene.render(at: part * t.length * (Double(k) + 0.35) / 12, size: s) { _ in nil }; sheet = i.transformed(by: CGAffineTransform(translationX: CGFloat(k) * s.width, y: 0)).composited(over: sheet) }
             try keep(sheet.transformed(by: CGAffineTransform(scaleX: 0.5, y: 0.5)), CGSize(width: s.width * 6, height: s.height / 2), String(format: "motion-%02d", n)); print("MOTION \(n) \(String(format: "%.0f", Date().timeIntervalSince(from) * 1000 / 12)) ms")
         }
         // Up, down, left and right are where they should be: a card on its backdrop, upright.
@@ -79,7 +80,7 @@ final class MotionTemplateTests: XCTestCase {
         // Moods of every length, with words that stay inside the video and in order.
         let n = try await BeatMap.of(XCTUnwrap(Music.url("drop-night")))
         for seed in 1...8 { for s in [15.0, 20, 30] {
-            let o = try XCTUnwrap(SongTemplate.make(n, seconds: s, seed: seed, mood: true, photos: seed % 2 == 0 ? 1 : 4)); XCTAssertNoThrow(try TemplateStore.check(o.template)); XCTAssertEqual(o.template.slots.last?.move?.hits.contains { $0.kind == .fadeout }, true)
+            let o = try XCTUnwrap(SongTemplate.make(n, seconds: s, seed: seed, mood: true, photos: seed % 2 == 0 ? 1 : 4)); XCTAssertNoThrow(try TemplateStore.check(o.template)); let g = try XCTUnwrap(o.template.slots.last?.move?.score?["g"]); XCTAssertEqual(try XCTUnwrap(g.last)[1], 0); for x in o.template.slots { for (c, l) in x.move?.score ?? [:] { XCTAssertTrue(zip(l, l.dropFirst()).allSatisfy { $0[0] <= $1[0] + 1e-6 }, "\(c) out of order") } }
             let w = try XCTUnwrap(SongTemplate.lyrics("ඔයා නැති මේ රෑ අහස දිහා බලාගෙන", n, songFrom: o.from, start: 5, end: o.template.length - 0.4)); XCTAssertEqual(w.words.count, 7); XCTAssertLessThanOrEqual(w.end, o.template.length); XCTAssertTrue(zip(w.words, w.words.dropFirst()).allSatisfy { $0.t < $1.t })
         } }
         let m = try await BeatMap.of(XCTUnwrap(Music.url("drop-phonk"))), a = SongTemplate.make(m, seconds: 20, seed: 1), b = SongTemplate.make(m, seconds: 20, seed: 2), c = SongTemplate.make(m, seconds: 20, seed: 1)

@@ -70,38 +70,84 @@ tpl("cinema","සිනමා","Cinematic","drop-raja","teal","22333B","Epic",[
  S(8,"tunnel","none","zoom","push","",count=8),S(4,"depth","zoom","up","none","0:flash+shake+glow 2.5:pulse"),S(2,"full","up","left","rise","0:pulse 1.5:shake*.5"),S(2,"full","left","tumble","driftl","0:pulse 1.5:kickl"),S(4,"card","tumble","zoom","push","0:flash*.5 1.5:pulse 2.5:pulse"),
  S(8,"wall","none","none","push","0:flash*.6+shake*.6"),S(4,"depth","none","none","none","0:flash+shake+glow")])
 
-# ---------- moods: one photo or a few, a dark opening that holds its breath, colour at the drop, then the song's words
-OPEN=dict(
- breath="0:fadein~2.6+flicker~3.4+mono~5.2 2.6:strike~.6 3.4:strike*.7~.4 4.6:pulse*.5 5.2:amber~.9 5.6:bloom*.8 6.1:cold*.7~.5+flip~.5 6.6:red~1.1 6.8:flip~.2 7.1:flip~.25+bloom*.7 7.7:strike~.3+red~.3",
- storm="0:fadein~1.2+mono~8 1.5:strike~.35 2:flicker~1.4 3.5:strike~.3 3.9:strike*.6~.2 5:flicker~1 6:strike~.5+shake*.5 6.7:flip~.3 7:strike~.2 7.25:blink 7.5:strike~.5",
- blood="0:red~8+fadein~2 1:flicker~2 3:thud~.8 4:thud~.8 5:thud~.8 5.5:flip~.4 6:thud~.8+flip~.2 6.5:bloom*.8 7:flip~.3 7.3:strike~.2 7.6:blink",
- ember="0:amber~8+fadein~3+dust~8 2:bloom*.5 4:bloom*.7 5:flicker~1.2 6.2:flip~.4 6.6:strike*.5~.3 7:bloom 7.6:strike~.4",
- frost="0:cold~8+fadein~2.4+dust~8 2.5:strike*.6~.4 4:bloom*.6 5:flip~.3 5.5:rgb*1.5 6:flicker~1 7:rgb*2+flip~.3 7.5:strike~.5",
- mirror="0:mono~4+fadein~1.5 2:flip~1 3:bloom*.6 4:flip~.5+amber~1 5:flip~.5+cold~1 6:flip~.25+red~.6 6.5:flip~.25 7:flip~.25+rgb*2 7.5:strike~.5",
- heart="0:fadein~1.5+mono~8 0.5:thud~.9 2:thud~.9 3.5:thud~.9 5:thud~.8 6:thud~.6 6.75:thud~.6 7.4:blink")
-HIT="0:flash*.8+bloom*1.2+shake*.5"
-def swell(n,first="",kind="bloom*.9"): return (HIT+" "+first+" "+" ".join(f"{q}:{kind}" for q in range(4,n,4))+f" 0:dust~{n}").strip()
-def mood(id,si,en,song,look,tint,o,after,one=True,hold0="ease"): tpl("mood-"+id,si,en,song,look,tint,"Mood",[S(8,"full","none","none",hold0,OPEN[o],.7)]+after,one,True)
-END=lambda n:f" {n-3}:fadeout~3"
-mood("breath","හුස්ම","Breath","drop-night","warm","3A2E1F","breath",[S(24,"full","none","none","push",swell(24)+END(24),.8)])
-mood("storm","අකුණු","Lightning","drop-rain","moody","1C2230","storm",[S(24,"full","none","none","orbit",swell(24)+END(24),.7)])
-mood("blood","රතු රෑ","Red night","drop-night","moody","4A0D12","blood",[S(24,"full","none","none","push",swell(24,"2:thud~.8 6:thud~.8 10:thud~.8 14:thud~.8")+END(24),.8)])
-mood("ember","ගිනි පුපුරු","Embers","drop-hope","warm","6B3A12","ember",[S(24,"depth","none","none","none",swell(24)+END(24))])
-mood("frost","සීතල","Frost","drop-rain","teal","16384A","frost",[S(24,"depth","none","none","none",swell(24)+END(24))])
-mood("mirror","කණ්ණාඩිය","Mirror","drop-night","vivid","2B2140","mirror",[S(24,"full","none","none","tilt",swell(24,"2:rgb 6:rgb 10:rgb 14:rgb")+END(24),.6)])
-mood("heart","හද ගැස්ම","Heartbeat","drop-hope","warm","5A1E2A","heart",[S(24,"full","none","none","push",swell(24,"2:thud~.8 6:thud~.8 10:thud~.8 14:thud~.8 18:thud~.8")+END(24),.8)])
-mood("letter","ලියුම","Letter","drop-hope","warm","4B4033","ember",[S(24,"card","none","none","push",swell(24)+END(24))])
-mood("grey","අළු පාට","Grey","drop-rain","moody","2A2A2A","storm",[S(24,"full","none","none","push",swell(24)+" 0:mono~24"+END(24),.8)])
-mood("two","එදා සහ අද","Then and now","drop-night","warm","33302A","breath",[S(12,"full","none","none","push",swell(12),.8),S(12,"full","none","none","orbit",swell(12)+END(12),.8)],False)
-mood("three","මතක තුනක්","Three memories","drop-hope","warm","3B2F2F","mirror",[S(8,"full","none","none","push",swell(8),.8),S(8,"depth","none","none","none",swell(8)),S(8,"card","none","none","push",swell(8)+END(8))],False)
-mood("four","හතරක්","Four of us","drop-rain","teal","223344","frost",[S(4,"full","none","none","push",HIT+" 0:dust~4"),S(4,"full","none","none","rise","0:bloom+dust~4"),S(4,"full","none","none","orbit","0:bloom+dust~4"),S(4,"full","none","none","tilt","0:bloom+dust~4"),S(8,"depth","none","none","none",swell(8)+END(8))],False)
-mood("wall","මතක බිත්තිය","Wall of memories","drop-night","warm","2E2A3D","heart",[S(8,"full","none","none","push",swell(8),.8),S(8,"wall","none","none","push","0:bloom*.7"),S(8,"depth","none","none","none",swell(8)+END(8))],False)
-mood("burn","පිච්චුණු ෆිල්ම්","Burnt film","drop-rain","warm","5C2C0C","ember",[S(12,"full","none","none","hand",swell(12,"2:amber~.4 6:amber~.3+flip~.3 9:strike*.5~.3"),.9),S(12,"full","none","none","hand",swell(12,"2:amber~.4 7:strike*.5~.3")+END(12),.9)],False)
-mood("neon","නියොන් රෑ","Neon night","drop-night","vivid","2A0F45","frost",[S(24,"full","none","none","orbit",swell(24,"2:rgb*1.4 6:rgb*1.4 10:rgb*1.4+flip~.3 14:rgb*1.4 18:rgb*1.4")+END(24),.8)])
+# ---------- scores: every knock in the opening does something. Times are beats; measured from how such films are really cut
+PAL=dict(red=[(1.2,.72,.28),(1.25,.45,.2),(1,.06,.13)],blue=[(.55,.85,1.2),(.35,.6,1.3),(.08,.25,1)],gold=[(1.2,.85,.4),(1.25,.7,.2),(1,.55,.06)],violet=[(1.05,.6,1.15),(.85,.35,1.25),(.6,.08,1)],teal=[(.6,1.05,1),(.3,.95,.9),(.03,.75,.62)],grey=[(1,1,1),(.95,.97,1),(.8,.85,.92)],rose=[(1.2,.75,.8),(1.25,.45,.6),(1,.1,.4)])
+def tr(**k): return {c:[list(q)+[0]*(3-len(q)) for q in v] for c,v in k.items()}
+def tints(l):
+    o=dict(tr=[],tg=[],tb=[])
+    for t,c,e in l:
+        for ch,v in zip(('tr','tg','tb'),c): o[ch].append([t,v,e])
+    return o
+def opening(pal,way):
+    a,b,z=PAL[pal]; W_=(1,1,1); pale=(1,.93,.96)
+    if way==0:                                                                        # punch in, slide, punch out, then mirrors
+        s=tr(s=[(0,1),(1,1),(1.5,1.4,1),(3.45,1.42),(4.15,1.0,4),(7.3,1.13),(7.75,1.27,4),(8,1.29)],x=[(0,0),(1.65,0),(2.25,.14,1),(3.5,.13),(4.1,0,4)],y=[(0,0),(1,0),(1.5,-.12,1),(3.5,-.12),(4.1,0,4)],r=[(0,0),(7.25,0),(7.8,3,4),(8,3.2)],
+             j=[(0,0),(2.7,0),(2.72,1.2,3),(3.1,0,1),(4.7,0),(4.72,1.3,3),(4.95,0),(5.78,1.6,3),(6,0),(6.85,2,3),(7.2,0)])
+        g=[(0,0),(.12,.12),(.55,.3),(.98,.45),(1.02,.6,3),(1.3,.45),(1.65,.55),(2,.75),(2.2,1.15),(2.6,.95),(2.7,1.6),(3.3,1.1),(4.4,1.05),(4.48,.5,3),(4.7,.95),(4.72,2.3,3),(4.95,1.3),(4.97,1,3),(5.3,.85),(5.76,.95),(5.78,3,3),(5.98,1.5),(6,1.1,3),(6.3,.8),(6.58,.8),(6.6,1.9,3),(6.84,1.7),(6.86,3.4,3),(7.15,2),(7.3,.9),(7.6,.5),(8,.35)]
+        w=[(0,0),(.98,0),(1.0,.17,3),(1.12,.2),(1.2,0),(1.66,0),(1.74,.34),(1.86,0),(2.7,0),(2.72,.62,3),(3.25,.5),(3.42,0),(7.8,0),(8,.25)]
+        m=[(0,0),(4.7,0),(4.72,1,3),(4.9,1),(4.98,0),(5.24,0),(5.32,1),(5.5,1),(5.58,0),(5.76,0),(5.78,1,3),(5.94,1),(6.02,0),(6.26,0),(6.33,1),(6.5,1),(6.6,0),(6.84,0),(6.86,1,3),(7.02,.5),(7.12,0)]
+        bl=[(0,0),(4.7,0),(4.72,1,3),(4.9,.8),(4.98,0),(5.76,0),(5.78,1,3),(5.94,.8),(6.02,0),(6.84,0),(6.86,.9,3),(7.1,.5),(7.2,0),(7.5,0),(7.8,.5),(8,.9)]
+        t=[(0,W_,0),(4.46,W_,0),(4.48,a,3),(4.72,pale,3),(4.97,a,3),(5.25,a,0),(5.32,tuple(.55*q+.35 for q in b),0),(5.5,b,0),(5.78,pale,3),(6,b,3),(6.3,z,0),(8,z,0)]
+        d=[(0,0),(6.3,0),(6.36,.8),(6.6,1),(7.3,1),(8,.95)]
+    elif way==1:                                                                      # a heart that knocks: two thumps each beat, closer every time
+        kn=[(0,1.0)]; jj=[(0,0)]; g=[(0,0),(.4,.35)]; w=[(0,0)]; bl=[(0,0)]; m=[(0,0)]
+        for i,q in enumerate((1,2,3,4,5,5.5,6,6.5,6.75,7,7.25)):
+            base=1+.028*i; kn+=[(q-.02,base),(q,base+.16,3),(q+.2,base+.03,1)]; jj+=[(q-.01,0),(q,.9+.14*i,3),(q+.22,0,1)]; g+=[(q-.02,.45+.05*i),(q,1.5+.12*i,3),(q+.2,.55+.05*i,1)]; bl+=[(q-.02,0),(q,.35+.05*i,3),(q+.16,0)]
+            if q>=4: f=i%2; m+=[(q-.01,1-f,0),(q,f,3)]
+            if q in(3,5,6.5): w+=[(q-.02,0),(q,.5,3),(q+.22,0,1)]
+        s=tr(s=kn+[(7.5,1.35),(8,1.6,2)],r=[(0,0),(3.98,0),(4,-3,3),(4.98,-2),(5,3,3),(5.98,2),(6,-4,3),(6.98,-2),(7,4,3),(8,0)],j=jj+[(7.5,.5),(8,3)]); w+=[(7.7,0),(8,.3)]; bl+=[(7.5,0),(8,1)]; g+=[(7.6,.7),(8,.4)]
+        t=[(0,W_,0),(2.98,W_,0),(3,a,3),(4.98,a,0),(5,b,3),(6.48,b,0),(6.5,z,3),(8,z,0)]; d=[(0,0),(6.48,0),(6.5,1,3),(6.98,1),(7,.2,3),(7.23,.2),(7.25,1,3),(8,1)]
+    else:                                                                             # flash cuts: a different frame of the same picture on every half beat
+        st=[(1.0,0,0,0),(1.5,.16,-.1,3),(1.35,-.15,.12,-3),(2.0,.05,-.28,0),(1.6,-.2,-.1,5),(1.25,.1,.05,-5),(2.2,0,-.3,2),(1.45,.18,.15,-4),(1.8,-.12,-.22,4),(1.15,0,0,0),(2.4,.03,-.33,-2),(1.5,-.18,.05,6)]
+        ts=[0,1,1.75,2.5,3.25,4,4.5,5,5.5,6,6.33,6.66]; k={c:[] for c in 'sxyr'}; jj=[]; g=[(0,0),(.5,.4),(.98,.5)]; w=[(0,0)]; bl=[(0,0)]; m=[(0,0)]
+        for i,q in enumerate(ts):
+            e=ts[i+1] if i+1<len(ts) else 7
+            for c,v in zip('sxyr',st[i]): k[c]+=[(q,v,3),(e-.01,v*(1.07 if c=='s' else 1))]
+            if i: jj+=[(q-.01,0),(q,1.4,3),(q+.25,0,1)]; g+=[(q-.01,.8),(q,2.6,3),(q+.2,.95,1)]; bl+=[(q-.01,0),(q,.5,3),(q+.14,0)]
+            if i in(2,5,8): m+=[(q-.01,0),(q,1,3),(e-.01,1),(e,0,3)]
+            if i in(3,7): w+=[(q-.01,0),(q,.55,3),(q+.25,0,1)]
+        k['s']+=[(7,1.1,3),(8,1.35,2)]; k['x']+=[(7,0,3)]; k['y']+=[(7,0,3)]; k['r']+=[(7,0,3),(8,5,2)]
+        s=tr(j=jj+[(7,0),(8,2.5,2)],**k); g+=[(6.99,.9),(7,.6,3),(8,.3)]; w+=[(7.75,0),(8,.3)]; bl+=[(7,0),(8,1,2)]
+        t=[(0,W_,0),(3.24,W_,0),(3.25,a,3),(4.99,a,0),(5,b,3),(5.99,b,0),(6,z,3),(8,z,0)]; d=[(0,0),(5.99,0),(6,1,3),(6.32,1),(6.33,0,3),(6.65,0),(6.66,1,3),(8,1)]
+    c=[(0,.3),(.5,0),(4.4,0),(4.48,1.35,3),(4.72,.15,3),(4.97,1.35,3),(5.3,.8),(5.78,.2,3),(6,1.4,3),(8,1.2)] if way==0 else [(0,0),(2.98,0),(3,1.2,3),(8,1.3)] if way==1 else [(0,0),(3.24,0),(3.25,1.25,3),(8,1.3)]
+    s.update(tr(g=g,w=w,m=m,b=bl,c=c,d=d,k=[(0,1.25),(2.2,1.55),(4.2,1.25),(5.5,1.6),(6.5,1.9),(8,1.7)])); s.update(tints(t)); return s
+def after(n,calm,start=True,end=True,every=4):
+    """The part with the words: white, then a clear picture that thumps with the drum and melts once in every bar."""
+    s=[(0,1.12),(.19,1.0,1)] if start else [(0,1)]; j=[(0,2.2),(.6,0,1)] if start else [(0,0)]; w=[(0,.3),(.1,1),(.2,.12,3),(.45,0)] if start else [(0,0)]; g=[(0,1.2),(.3,1)]; b=[(0,.6),(.25,0)] if start else [(0,0)]; r=[(0,0)]; m=[(0,0)]
+    for q in range(0,n,every):
+        if q or not start: s+=[(q-.01,1.0),(q,1.055 if calm else 1.11,3),(q+.45,1.0,1)]; j+=[(q-.01,0),(q,.5 if calm else 1.6,3),(q+.45,0,1)]; g+=[(q-.01,1),(q,1.12,3),(q+.3,1)]
+        if q+1.9<n-2:
+            c=q+1.32; b+=[(c-.17,0),(c,1.0,2),(c+.32,0,1)]; g+=[(c-.17,1),(c,1.6,2),(c+.36,1,1)]; j+=[(c-.17,0),(c,.8,0),(c+.3,0)]; s+=[(c-.17,1.0),(c,1.03,2),(c+.3,1,1)]
+        if not calm and q+3<n-2:
+            for p,sg in((2.46,1),(3,-1)): s+=[(q+p-.01,1.0),(q+p,1.07,3),(q+p+.3,1,1)]; j+=[(q+p-.01,0),(q+p,1.3,3),(q+p+.3,0,1)]; r+=[(q+p-.01,0),(q+p,2.2*sg,3),(q+p+.35,0,1)]
+            if q%8==4: m+=[(q+2.45,0),(q+2.46,1,3),(q+2.72,1),(q+2.73,0,3)]
+    if end: g+=[(n-2.6,1),(n-.3,0,4)]
+    return tr(s=s,j=j,w=w,g=g,b=b,r=r,m=m)
+def strobe(id,si,en,song,look,tint,pal,way,rest,one=True):
+    tpl("mood-"+id,si,en,song,look,tint,"Mood",[S(8,"full","none","none","none","",.6,score=opening(pal,way))]+rest,one,True)
+def P_(n,stage="full",hold="push",calm=True,start=True,end=True,every=4,power=.35): return S(n,stage,"none","none",hold,f"0:dust~{n}",power,score=after(n,calm,start,end,every))
+strobe("breath","හුස්ම","Breath","drop-night","warm","3A2E1F","red",0,[P_(24)])
+strobe("shake","ගැස්ම","Shaken","drop-rain","moody","4A0D12","red",2,[P_(24,calm=False)])
+strobe("heart","හද ගැස්ම","Heartbeat","drop-hope","warm","5A1E2A","rose",1,[P_(24,calm=False)])
+strobe("frost","සීතල","Frost","drop-night","teal","16384A","blue",0,[P_(24)])
+strobe("storm","අකුණු","Lightning","drop-rain","moody","1C2230","blue",2,[P_(24,calm=False)])
+strobe("ember","ගිනි පුපුරු","Embers","drop-night","warm","6B3A12","gold",0,[P_(24)])
+strobe("neon","නියොන් රෑ","Neon night","drop-rain","vivid","2A0F45","violet",2,[P_(24,calm=False)])
+strobe("sea","මුහුද වගේ","Like the sea","drop-hope","teal","0F3D3A","teal",1,[P_(24)])
+strobe("grey","අළු පාට","Grey","drop-hope","moody","2A2A2A","grey",1,[P_(24,calm=False)])
+strobe("letter","ලියුම","Letter","drop-rain","warm","4B4033","gold",2,[P_(24,"card","push",power=.8)])
+strobe("two","එදා සහ අද","Then and now","drop-night","warm","33302A","red",0,[P_(12,end=False),P_(12)],False)
+strobe("three","මතක තුනක්","Three memories","drop-rain","warm","3B2F2F","rose",2,[P_(8,calm=False,end=False),P_(8,calm=False,end=False),P_(8,calm=False)],False)
+strobe("four","හතරක්","Four of us","drop-night","teal","223344","violet",0,[P_(4,calm=False,end=False),P_(4,calm=False,end=False),P_(8,calm=False,end=False),P_(8,calm=False)],False)
+strobe("six","පොකුර","All together","drop-hope","vivid","402030","red",1,[P_(4,calm=False,end=False),P_(4,calm=False,end=False),P_(4,calm=False,end=False),P_(4,calm=False,end=False),P_(8,calm=False)],False)
+strobe("burn","පිච්චුණු ෆිල්ම්","Burnt film","drop-rain","warm","5C2C0C","gold",2,[P_(12,"full","hand",False,end=False,power=1.4),P_(12,"full","hand",False,power=1.4)],False)
 
 def scene(t,pics,W=None):
     b=60/BPM[t["song"]]; out=[]
-    for i,s in enumerate(t["shots"]): m=dict(s); m["pic"]=0 if t["one"] else i; m["hits"]=[dict(h,t=h["t"]*b,**({"length":h["length"]*b} if "length" in h else {})) for h in s["hits"]]; out.append(m)
+    for i,s in enumerate(t["shots"]):
+        m=dict(s); m["pic"]=0 if t["one"] else i
+        if s.get("score"): m["score"]={c:[[q[0]*b,q[1],q[2]] for q in v] for c,v in s["score"].items()}
+        m["hits"]=[dict(h,t=h["t"]*b,**({"length":h["length"]*b} if "length" in h else {})) for h in s["hits"]]; out.append(m)
     return dict(shots=out,pics=pics,beat=b,look=t["look"])
 if __name__=="__main__":
     for t in T: n=sum(s["beats"] for s in t["shots"]); assert 28<=n<=37 and n==int(n),(t["id"],n)

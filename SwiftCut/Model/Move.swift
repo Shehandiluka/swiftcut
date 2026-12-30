@@ -16,10 +16,14 @@ struct Move: Codable, Equatable {
     var hits: [Hit] = []
     var power = 1.0
     var count: Int?
+    /// Camera and light written out like a score: a channel's name, and its cues as [seconds, value, how it is reached].
+    /// s x y r j move the picture; g k c tr tg tb w b m d are exposure, contrast, colour, tint, haze, blur, mirror and two-tone.
+    var score: [String: [[Double]]]?
 
     /// The same dance in another length of time.
-    func scaled(_ k: Double) -> Move { var m = self; for i in m.hits.indices { m.hits[i].t *= k; m.hits[i].length = m.hits[i].length.map { $0 * k } }; return m }
-    var isSane: Bool { hits.count <= 64 && power.isFinite && (0...3).contains(power) && (count ?? 1) > 0 && (count ?? 1) <= 24 && hits.allSatisfy { $0.t.isFinite && (0...7200).contains($0.t) && $0.power.isFinite && (0...3).contains($0.power) && ($0.length ?? 1).isFinite && (0...7200).contains($0.length ?? 1) } }
+    func scaled(_ k: Double) -> Move { var m = self; for i in m.hits.indices { m.hits[i].t *= k; m.hits[i].length = m.hits[i].length.map { $0 * k } }; m.score = score?.mapValues { $0.map { q in q.isEmpty ? q : [q[0] * k] + q.dropFirst() } }; return m }
+    static let rest: [String: Double] = ["s": 1, "x": 0, "y": 0, "r": 0, "j": 0, "g": 1, "k": 1, "c": 1, "tr": 1, "tg": 1, "tb": 1, "w": 0, "b": 0, "m": 0, "d": 0]
+    var isSane: Bool { hits.count <= 64 && power.isFinite && (0...3).contains(power) && (count ?? 1) > 0 && (count ?? 1) <= 24 && (score ?? [:]).allSatisfy { c in Move.rest[c.key] != nil && c.value.count <= 400 && c.value.allSatisfy { $0.count == 3 && $0.allSatisfy { v in v.isFinite && abs(v) < 7200 } } } && hits.allSatisfy { $0.t.isFinite && (0...7200).contains($0.t) && $0.power.isFinite && (0...3).contains($0.power) && ($0.length ?? 1).isFinite && (0...7200).contains($0.length ?? 1) } }
     /// What a template must be able to do, for `Template.features`.
     var needs: [String] { ["stage." + stage.rawValue] + [enter, leave].map { "swing." + $0.rawValue } + ["hold." + hold.rawValue] + hits.map { "kick." + $0.kind.rawValue } }
     static let known: [String] = Stage.allCases.map { "stage." + $0.rawValue } + Swing.allCases.map { "swing." + $0.rawValue } + Hold.allCases.map { "hold." + $0.rawValue } + Kick.allCases.map { "kick." + $0.rawValue }

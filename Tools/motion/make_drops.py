@@ -118,13 +118,22 @@ def ch(*n): return [C[x] for x in n]
 if __name__=="__main__":
     make("drop-phonk",130,ch("Am","Am","F","G"),i1,d1); make("drop-love",92,ch("C","G","Am","F"),i2,d2); make("drop-baila",126,ch("G","C","D","G"),i3,d3); make("drop-sky",140,ch("F","G","Am","C"),i4,d4); make("drop-raja",104,ch("Dm","C","Bb","A"),i5,d5)
     # three slow ones for the moods
-    def sad(tune,oct=0):
+    KNOCK=[[(1,"s",.5),(1.7,"p",.3),(2.7,"k",.9),(4,"k",.7),(4.48,"p",.3),(4.72,"s",.55),(5.25,"p",.35),(5.78,"s",.6),(6.3,"p",.4),(6.85,"k",.95),(6.85,"s",.5)],
+           [(q,"t",.8+.03*i) for i,q in enumerate((1,2,3,4,5,5.5,6,6.5,6.75,7,7.25))],
+           [(q,"k" if i%3==0 else "s" if i%3==1 else "p",.7) for i,q in enumerate((1,1.75,2.5,3.25,4,4.5,5,5.5,6,6.33,6.66,7))]]
+    def knock(put,way):                                                               # what the opening of the film answers to
+        for q,k,g in KNOCK[way]:
+            if k=="k": put(hard(),q,.62*g,0,False); put(filt(boom(),140),q,.25*g,0,False)
+            elif k=="s": put(snare(),q,.5*g); put(clap(),q,.35*g)
+            elif k=="t": put(filt(hard(),180),q,.8*g,0,False); put(filt(hard(),150),q+.27,.5*g,0,False)
+            else: put(filt(rng.normal(size=int(.09*SR)),[1500,7000],"band")*np.exp(-T(.09)/.02)[:int(.09*SR)],q,.7*g,.3)
+    def sad(tune,oct=0,way=0):
         def i(put,b,ch):
             for r in range(2):
                 for k,q in enumerate(np.arange(0,4,.5)): c=ch[r]; put(piano([c[0]-12,c[1],c[2],c[1]+12,c[2],c[1],c[2],c[0]][k],1.),r*4+q,.26,(-1)**k*.25)
                 for m in ch[r]: put(pad(m,4*b),r*4,.08)
             for q,m,d in tune[0]: put(chop(m-12+oct,d*b),q,.13)
-            put(filt(boom(),160),4,.3,0,False)
+            knock(put,way)
         def d(put,th,sub,b,ch,bars):
             for r in after(bars):
                 o=r*4; c=ch[r%4]
@@ -139,4 +148,4 @@ if __name__=="__main__":
     A=[[(0,76,1.4),(1.5,74,.5),(2,72,1),(3,71,.9)],[(0,69,2.4),(2.5,72,.5),(3,74,.9)],[(0,76,1.4),(1.5,79,.5),(2,76,1.8)],[(0,74,1),(1,71,1),(2,67,1.8)]]
     B=[[(0,74,.9),(1,77,.9),(2,76,.5),(2.5,74,1.4)],[(0,72,1.9),(2,69,1.8)],[(0,70,.9),(1,74,.9),(2,77,1.8)],[(0,76,1.4),(1.5,73,.5),(2,69,1.8)]]
     D=[[(0,79,2.4),(2.5,76,.5),(3,74,.9)],[(0,76,1.9),(2,72,1.8)],[(0,74,1.4),(1.5,76,.5),(2,79,1.8)],[(0,78,1.9),(2,74,1.8)]]
-    make("drop-rain",88,ch("Am","F","C","G"),*sad(A)); make("drop-night",96,ch("Dm","Bb","Gm","A"),*sad(B)); make("drop-hope",80,ch("Em","C","G","D"),*sad(D))
+    make("drop-rain",88,ch("Am","F","C","G"),*sad(A,way=2)); make("drop-night",96,ch("Dm","Bb","Gm","A"),*sad(B)); make("drop-hope",80,ch("Em","C","G","D"),*sad(D,way=1))

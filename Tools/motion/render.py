@@ -108,6 +108,20 @@ def hold(kind,f,t,pw,seed=0):
     elif kind=='hand': p['s']=1.1; p['x']=.014*math.sin(t*2.3+seed)*pw; p['y']=.018*math.sin(t*1.7+seed*2)*pw; p['rz']=1.1*math.sin(t*1.3+seed)*pw
     else: p['s']=1.03
     return p
+REST=dict(s=1,x=0,y=0,r=0,g=1,k=1,c=1,tr=1,tg=1,tb=1,w=0,b=0,m=0,d=0,j=0)
+def cue(score,ch,t):
+    """A channel of the score at a moment. Each cue is [time, value, how it is reached]: 0 evenly, 1 fast then settling, 2 slow then rushing, 3 at once, 4 gently."""
+    l=score.get(ch) if score else None
+    if not l: return REST[ch]
+    if t<=l[0][0]: return l[0][1]
+    for a,b in zip(l,l[1:]):
+        if t<b[0]:
+            f=(t-a[0])/max(1e-5,b[0]-a[0]); e=b[2]; f=0 if e==3 else out(f,5) if e==1 else inn(f,5) if e==2 else soft(f) if e==4 else f; return a[1]+(b[1]-a[1])*f
+    return l[-1][1]
+def scored(score,t):
+    if not score: return plate()
+    j=cue(score,'j',t); n=lambda q,o:math.sin(t*q+o)+.6*math.sin(t*q*1.73+o*2.1)
+    return plate(x=cue(score,'x',t)+.011*j*n(61,1),y=cue(score,'y',t)+.013*j*n(53,2),rz=cue(score,'r',t)+.7*j*n(47,3),s=cue(score,'s',t)*(1+.012*abs(j)))
 def hits(l,t):
     """What the beats do: a movement, and light, colour split and glow."""
     p=plate(); g=dict(light=0.,rgb=0.,glow=0.,dark=0.,mono=0.,bloom=0.,wash=0.,red=0.,amber=0.,cold=0.,flip=0,level=1.,dust=0.)
@@ -150,8 +164,8 @@ def stage(sc,i,t,L):
         p=hold(m.get('hold','push'),min(1,max(0,tt/L)),tt,pw,i) if stay else plate()
         if en!='none': p=add(p,swing(en,a,False))
         if lv!='none': p=add(p,swing(lv,b,True))
-        return add(p,hits(m.get('hits',[]),tt)[0])
-    _,g=hits(m.get('hits',[]),t); T3=(t-SHUTTER/2,t,t+SHUTTER/2); base=np.zeros((H,W,3),np.float32)
+        return add(add(p,scored(m.get('score'),tt)),hits(m.get('hits',[]),tt)[0])
+    _,g=hits(m.get('hits',[]),t); g['score']={ch:cue(m['score'],ch,t) for ch in REST} if m.get('score') else None; T3=(t-SHUTTER/2,t,t+SHUTTER/2); base=np.zeros((H,W,3),np.float32)
     other=lambda k:pics[(m['pic']+k)%len(pics)]
     def back_drop(k=1.25,dim=.62,pic=None,idx=None):
         q=img if pic is None else pic; s=blurred(m['pic']%len(pics) if idx is None else idx,q)
@@ -276,6 +290,15 @@ def finish(c,g,sc,t):
             if y0<0 or x0<0 or y1>=H or x1>=W: continue
             yy,xx=np.mgrid[y0:y1,x0:x1]; c[y0:y1,x0:x1]+=(np.exp(-(((xx-x)/r)**2+((yy-y)/(r*1.6))**2)/2)*230*a)[...,None]
     if g['flip']: c=c[:,::-1]
+    z=g.get('score')
+    if z:                                                                             # the grade: mirror, blur, exposure, contrast, colour, haze
+        if z['m']>.01: q=min(1,z['m']); c=c*(1-q)+c[:,::-1]*q
+        if z['b']>.01: e=z['b']; c=cv2.GaussianBlur(cv2.blur(c.astype(np.float32),(1,max(1,int(H*.085*e)|1))),(0,0),max(.3,W*.011*e))
+        y=c@np.array([.11,.59,.3],np.float32); y=y[...,None]; c=y+(c-y)*z['c']; c=((c/255*z['g']-.32)*z['k']+.32)*255; c=np.clip(c,0,255)
+        tint=np.array([z['tb'],z['tg'],z['tr']]); q=z['d']
+        if q>0: v=np.clip(((c@np.array([.11,.59,.3],np.float32))/255-.2)*1.7,0,1)[...,None]; hi=.22*tint/tint.max()+.74; du=255*(tint/tint.max()*(.13*(1-v)+1.5*v*(1-v))+hi*v*v); c=c*tint*(1-q)+du*q
+        else: c=c*tint
+        c=c*(1-z['w'])+(150+105*z['w'])*z['w']
     if g['bloom']>.01: e=min(1.3,g['bloom']); m=cv2.blur(c.astype(np.float32),(1,max(1,int(H*.075*e)|1))); c=cv2.GaussianBlur(m,(0,0),max(.3,W*.012*e))*(1+.45*e)
     if g['glow']>.01: s=cv2.resize(np.clip(c-90,0,255),(W//6,H//6),interpolation=cv2.INTER_AREA); s=cv2.GaussianBlur(s,(0,0),7); c=c+cv2.resize(s,(W,H))*1.5*min(1.2,g['glow'])
     if g['mono']>0: y=c@np.array([.11,.59,.3],np.float32); c=np.dstack([np.clip((y-128)*1.35+128,0,255)]*3)
@@ -287,7 +310,7 @@ def finish(c,g,sc,t):
     if g['light']>.004: l=min(1.2,g['light']); c=c*(1+.8*l)+120*l*l
     if g['dark']>0: c=c*(1-.94*min(1,g['dark']))
     lk=sc.get('look'); c=np.clip(c,0,255)
-    if lk:
+    if lk and not (g.get('score') and (g['score']['c']<.6 or g['score']['d']>.3 or abs(g['score']['tr']-g['score']['tb'])>.2)):
         x=c/255; y=(x@np.array([.11,.59,.3],np.float32))[...,None]
         if lk=='vivid': x=y+(x-y)*1.28; x=x+(x-.5)*.14
         if lk=='teal': x=x+(x-.5)*.16; x=x+np.array([.05,0,-.045])*(1-y)*1.2+np.array([-.05,.005,.05])*y

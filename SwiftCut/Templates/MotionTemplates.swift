@@ -3,7 +3,7 @@ import Foundation
 /// Templates where every photo performs. They are written in beats in Tools/motion/templates.py and kept in motion.json.
 /// All of their songs hold back for two bars and then drop, so the ninth beat is where everything begins.
 enum MotionTemplates {
-    struct Shot: Decodable { var beats: Double, stage: Move.Stage, enter: Move.Swing, leave: Move.Swing, hold: Move.Hold, hits: [Move.Hit], power: Double, count: Int? }
+    struct Shot: Decodable { var beats: Double, stage: Move.Stage, enter: Move.Swing, leave: Move.Swing, hold: Move.Hold, hits: [Move.Hit], power: Double, count: Int?, score: [String: [[Double]]]? }
     enum Part { case opening, drop, middle, ending }
     struct Phrase { var part: Part; var shots: [Shot] }
     private struct Line: Decodable {
@@ -30,7 +30,7 @@ enum MotionTemplates {
     static let all: [Template] = lines.map { l in
         let bpm = Music.all.first { $0.id == l.song }?.bpm ?? 120, beat = 60 / bpm
         var t = Template(name: L(l.si, l.en), slots: l.shots.map { s in
-            var m = Move(stage: s.stage, enter: s.enter, leave: s.leave, hold: s.hold, hits: s.hits, power: s.power, count: s.count); m = m.scaled(beat)
+            var m = Move(stage: s.stage, enter: s.enter, leave: s.leave, hold: s.hold, hits: s.hits, power: s.power, count: s.count, score: s.score); m = m.scaled(beat)
             var o = Template.Slot(length: s.beats * beat); o.look = l.look; o.move = m; o.accepts = .any; return o
         })
         t.id = l.id; t.music = l.song; t.tint = l.tint; t.bpm = bpm; t.drop = dropBeat * beat; return t

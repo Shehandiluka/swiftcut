@@ -1051,6 +1051,223 @@
      "type": "integer",
      "minimum": 1,
      "maximum": 24
+    },
+    "score": {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "Channels of cues, each [seconds, value, way of getting there].",
+     "properties": {
+      "s": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "x": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "y": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "r": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "j": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "g": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "k": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "c": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "tr": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "tg": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "tb": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "w": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "b": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "m": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      },
+      "d": {
+       "type": "array",
+       "maxItems": 400,
+       "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+         "type": "number",
+         "minimum": -7200,
+         "maximum": 7200
+        }
+       }
+      }
+     }
     }
    }
   }
