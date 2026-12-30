@@ -213,14 +213,19 @@ enum Exporter {
         guard ex.status == .completed else { throw ex.error ?? CocoaError(.fileWriteUnknown) }
         return out
     }
-    /// All the sound of the project as one file, for captions.
-    static func sound(_ p: Project, voiceOnly: Bool) async throws -> URL {
+    /// All the sound of the project as one file, for captions. Nil when there is nothing to hear: a sound file can't be made out of no sound.
+    static func sound(_ p: Project, voiceOnly: Bool) async throws -> URL? {
         var q = p; q.texts = []
         if voiceOnly { q.audios = p.audios.filter { $0.isVoice } }
         let built = try await Builder.build(q)
-        guard let ex = AVAssetExportSession(asset: built.composition, presetName: AVAssetExportPresetAppleM4A) else { throw CocoaError(.fileWriteUnknown) }
+        // Only the lanes that hold something, and no pictures.
+        guard let c = built.composition.mutableCopy() as? AVMutableComposition else { throw CocoaError(.fileWriteUnknown) }
+        for t in c.tracks where t.mediaType != .audio || !t.segments.contains(where: { !$0.isEmpty }) { c.removeTrack(t) }
+        guard !c.tracks.isEmpty else { return nil }
+        let left = Set(c.tracks.map(\.trackID)), mix = AVMutableAudioMix(); mix.inputParameters = built.mix.inputParameters.filter { left.contains($0.trackID) }
+        guard let ex = AVAssetExportSession(asset: c, presetName: AVAssetExportPresetAppleM4A) else { throw CocoaError(.fileWriteUnknown) }
         let out = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
-        ex.outputURL = out; ex.outputFileType = .m4a; ex.audioMix = built.mix
+        ex.outputURL = out; ex.outputFileType = .m4a; ex.audioMix = mix
         await ex.export()
         guard ex.status == .completed else { throw ex.error ?? CocoaError(.fileWriteUnknown) }
         return out

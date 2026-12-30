@@ -90,7 +90,7 @@ final class MotionAudioTests: XCTestCase {
         try Listen.wav(v[...]).write(to: Store.url(id, "v.wav")); let hum: [Float] = (0..<48000).map { (i: Int) -> Float in 0.2 * sin(Float(i) * 0.9) }; try Listen.wav(hum[...]).write(to: Store.url(id, "m.wav"))
         var p = Project(name: "d"); p.id = id; p.duck = 0.75
         p.audios = [AudioItem(file: "v.wav", name: Voice.name, total: 3, duration: 3), AudioItem(file: "m.wav", name: "Music", total: 3, duration: 3)]
-        let out = try await Exporter.sound(p, voiceOnly: false), y = try await Listen.samples(out)
+        let made = try await Exporter.sound(p, voiceOnly: false), out = try XCTUnwrap(made), y = try await Listen.samples(out)
         func high(_ a: Int, _ b: Int) -> Float { var d: [Float] = []; for i in a..<b { d.append(y[i + 1] - y[i]) }; return rms(d[...]) }
         print("DUCK \(high(3000, 9000)) -> \(high(20000, 28000))"); XCTAssertLessThan(high(20000, 28000), high(3000, 9000) * 0.45)
     }
@@ -114,5 +114,14 @@ final class MotionAudioTests: XCTestCase {
             let i = try XCTUnwrap(TextDrawing.drawn(d, Stickers.shape(d), t: 1, width: 1080)), c = try XCTUnwrap(Compositor.context.createCGImage(i, from: i.extent))
             if let o = ProcessInfo.processInfo.environment["OUT"] { try? UIImage(cgImage: c).pngData()?.write(to: URL(fileURLWithPath: o + "/shape-\(d).png")) }
         }
+    }
+    /// A clip without sound under a song: ignoring the song leaves nothing, which is not a failure.
+    func testCaptionsHearTheSong() async throws {
+        let id = UUID(); defer { Store.delete(id) }; try FileManager.default.createDirectory(at: Store.folder(id), withIntermediateDirectories: true)
+        let m = try await Store.importMedia(try XCTUnwrap(Samples.url(0)), into: id); var p = Project(name: "x"); p.id = id; p.clips = [Clip(media: m, sourceDuration: 5)]
+        let none = try await Exporter.sound(p, voiceOnly: false); XCTAssertNil(none)
+        var a = try await Store.importAudio(try XCTUnwrap(Music.url("drop-phonk")), name: "s", into: id); a.duration = 5; p.audios = [a]
+        let alone = try await Captions.heard(p, voiceOnly: true), all = try await Captions.heard(p, voiceOnly: false)
+        XCTAssertTrue(alone.isEmpty); XCTAssertGreaterThan(all.count, Int(4 * Listen.rate)); XCTAssertGreaterThan(all.map(abs).max() ?? 0, 0.01)
     }
 }

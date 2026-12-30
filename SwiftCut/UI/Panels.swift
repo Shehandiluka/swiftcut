@@ -713,7 +713,7 @@ private struct CaptionPanel: View {
                     }
                     PresetStrip(now: style) { s in preset = Captions.styles.first { $0.style == s }?.id ?? "Focus" }
                     VStack(spacing: 8) {
-                        if e.project.audios.contains(where: { !$0.isVoice }) { Toggle(L("සින්දු ignore කරන්න", "Ignore music"), isOn: $voiceOnly).font(.system(size: 13)).foregroundStyle(Theme.quiet).tint(Theme.accent).onAppear { voiceOnly = true } }
+                        if e.project.audios.contains(where: { !$0.isVoice }) { Toggle(L("සින්දු ignore කරන්න", "Ignore music"), isOn: $voiceOnly).font(.system(size: 13)).foregroundStyle(Theme.quiet).tint(Theme.accent).onAppear { voiceOnly = (e.project.clips + e.project.overlays).contains { $0.media.kind == .video && $0.media.hasAudio && $0.volume > 0.02 } || e.project.audios.contains(where: \.isVoice) } }
                         HStack(spacing: 8) {
                             if e.project.texts.contains(where: \.isCaption) { Button("Edit all") { list() }.buttonStyle(BigButton(fill: Theme.raised, ink: Theme.text)).accessibilityIdentifier("editCaptions") }
                             Button(L("Captions හදන්න", "Generate captions")) { make() }.buttonStyle(BigButton()).accessibilityIdentifier("makeCaptions")

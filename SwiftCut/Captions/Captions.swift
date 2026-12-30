@@ -22,10 +22,10 @@ enum Captions {
     }
 
     static func make(_ p: Project, language: Language, style: TextStyle, perLine: Int, voiceOnly: Bool, progress: @escaping (Double) -> Void) async throws -> [TextItem] {
-        let file = try await Exporter.sound(p, voiceOnly: voiceOnly)
-        defer { try? FileManager.default.removeItem(at: file) }
-        let x = polish(try await Listen.samples(file)), levels = Listen.levels(x, step: 160)
-        let chunks = group(Listen.speech(x))
+        // When nobody speaks in the clips themselves, the words are in the song.
+        var x: [Float] = [], chunks: [[Listen.Span]] = []
+        for alone in voiceOnly ? [true, false] : [false] where chunks.isEmpty { x = try await heard(p, voiceOnly: alone); chunks = group(Listen.speech(x)) }
+        let levels = Listen.levels(x, step: 160)
         guard !chunks.isEmpty else { throw Failure.noSpeech }
         var words: [Word] = []
         for (i, c) in chunks.enumerated() {
@@ -44,6 +44,10 @@ enum Captions {
         return lines(words, style: style, perLine: perLine)
     }
 
+    static func heard(_ p: Project, voiceOnly: Bool) async throws -> [Float] {
+        guard let f = try await Exporter.sound(p, voiceOnly: voiceOnly) else { return [] }
+        defer { try? FileManager.default.removeItem(at: f) }; return polish(try await Listen.samples(f))
+    }
     /// Takes rumble off and brings a quiet voice up, which is most of what a speech service needs.
     static func polish(_ x: [Float]) -> [Float] {
         var o = x, last: Float = 0, prev: Float = 0
