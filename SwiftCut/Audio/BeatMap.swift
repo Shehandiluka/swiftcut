@@ -4,10 +4,10 @@ import Foundation
 /// What was heard in a piece of music: its pace, where the beats fall, and how its energy moves. Written as plain JSON (docs/product/beat-map.md).
 /// It knows nothing about words: lyrics need lyric text or speech recognition, see `Captions`.
 struct BeatMap: Codable, Equatable {
-    static let schema = "swiftcut.beatmap/1", analyser = "1.0.0"
+    static let schema = "swiftcut.beatmap/1", analyser = "1.1.0"
     struct Source: Codable, Equatable { var sha256: String; var duration: Double }
     struct Tempo: Codable, Equatable { var bpm: Double; var confidence: Double; var alternatives: [Double] }
-    struct Beat: Codable, Equatable { var t: Double; var strength: Double; var downbeat: Bool }
+    struct Beat: Codable, Equatable { var t: Double; var strength: Double; var downbeat: Bool; var loud: Double? }     // loud: until the next beat, against the song's loud parts
     /// A stretch of similar energy. The name says how loud and busy it is, not what part of the song it is.
     struct Section: Codable, Equatable { enum Energy: String, Codable { case low, medium, high }; var start: Double; var end: Double; var energy: Energy; var confidence: Double }
     var schema = BeatMap.schema
@@ -150,9 +150,16 @@ final class BeatFinder {
         for (n, i) in f.enumerated() { bar[n % 4] += Double(near(rise, i, 2)) + 0.05 * Double(near(bass, i, 3)) }
         let one = bar.indices.max { bar[$0] < bar[$1] } ?? 0
         let beats = f.enumerated().map { n, i in BeatMap.Beat(t: BeatFinder.time(i), strength: Double(min(1, raw[n] / top)), downbeat: n % 4 == one) }
+        // How loud it is from each beat to the next.
+        var level = f.indices.map { n -> Double in
+            let a = min(max(0, loud.count - 1), f[n]), b = min(loud.count, max(a + 1, n + 1 < f.count ? f[n + 1] : f[n] + (n > 0 ? f[n] - f[n - 1] : 40))); guard a < b else { return 0 }
+            return (loud[a..<b].reduce(0.0) { $0 + Double($1) * Double($1) } / Double(b - a)).squareRoot()
+        }
+        let full = level.sorted(); if let p = full[safe: full.count * 9 / 10], p > 0 { level = level.map { $0 / p } }
+        let heard = beats.enumerated().map { n, b -> BeatMap.Beat in var x = b; x.loud = level[n]; return x }
         var hits: [Double] = []
         for i in 2..<max(2, o.count - 2) where o[i] > 1.2 && o[i] >= o[i - 1] && o[i] > o[i + 1] && o[i] >= o[i - 2] && o[i] >= o[i + 2] { let x = BeatFinder.time(i); if x - (hits.last ?? -1) > 0.09 { hits.append(x) } }
-        return BeatMap(source: .init(sha256: sha, duration: duration), tempo: t, beats: beats, onsets: hits, sections: sections(beats, duration))
+        return BeatMap(source: .init(sha256: sha, duration: duration), tempo: t, beats: heard, onsets: hits, sections: sections(beats, duration))
     }
     /// Bars are grouped by how loud they are; anything shorter than four bars joins its neighbour.
     private func sections(_ beats: [BeatMap.Beat], _ duration: Double) -> [BeatMap.Section] {

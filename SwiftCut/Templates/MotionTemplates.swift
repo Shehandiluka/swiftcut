@@ -41,16 +41,16 @@ enum MotionTemplates {
 }
 
 extension BeatSync {
-    /// Where a song opens up: the first beat of the bar before which it is quietest and after which it is loudest.
-    static func drop(_ m: BeatMap, before: Int = 8) -> Int? {
-        let b = m.beats; guard b.count > before + 8 else { return nil }
-        func loud(_ t: Double) -> Double { switch m.sections.first(where: { t >= $0.start && t < $0.end })?.energy { case .high: return 1; case .low: return 0; default: return 0.5 } }
-        let v = b.map { $0.strength * 0.5 + loud($0.t) }; var best: (i: Int, jump: Double)?
-        for i in before..<(b.count - 8) where b[i].downbeat {
-            let a = v[(i - 8 < 0 ? 0 : i - 8)..<i].reduce(0, +) / 8, c = v[i..<(i + 8)].reduce(0, +) / 8, jump = c - a
-            if jump > (best?.jump ?? 0.06) + 0.02 { best = (i, jump) }
+    /// Where a song opens up: the beat after which it is much louder than before it. Early ones win when several are alike. Nil for a song that never changes.
+    static func drop(_ m: BeatMap) -> Int? {
+        let v = m.beats.map { $0.loud ?? $0.strength }; guard v.count > 16 else { return nil }
+        func mean(_ a: Int, _ b: Int) -> Double { v[a..<b].reduce(0, +) / Double(b - a) }
+        var best = (i: -1, score: 0.3)
+        for i in 4..<(v.count - 8) {
+            let far = mean(i, i + 8) - mean(max(0, i - 8), i), near = mean(i, i + 2) - mean(i - 2, i), score = far + 0.5 * near - 0.0015 * m.beats[i].t
+            if score > best.score { best = (i, score) }
         }
-        return best?.i
+        return best.i < 0 ? nil : best.i
     }
     /// Moves a motion template onto another song: its beats become the song's, and its drop falls on the song's drop.
     static func follow(_ p: Project, _ t: Template, _ map: BeatMap) -> (project: Project, from: Double)? {
@@ -60,7 +60,7 @@ extension BeatSync {
         while beat > own * 1.45 { beat /= 2 }; while beat < own / 1.45 { beat *= 2 }
         let lead = t.drop ?? 0, before = Int((lead / own).rounded()), first = map.beats.first(where: \.downbeat)?.t ?? 0
         var from = first
-        if let d = drop(map, before: min(8, max(1, before))) { from = map.beats[d].t - Double(before) * beat; while from < 0 { from += beat * 4 } }
+        if let d = drop(map) { from = map.beats[d].t - Double(before) * beat; while from < 0 { from += beat * 4 } }
         var at = 0.0; let marks = p.clips.map { c -> Double in at += c.duration / own * beat; return at }
         return (fit(p, marks: marks), from)
     }

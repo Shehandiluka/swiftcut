@@ -15,6 +15,8 @@ enum SongTemplate {
             g = g.enumerated().filter { ($0.offset - one) % 2 == 0 }.map(\.element)
         }
         while pace(g) > 0.85 { g = zip(g, g.dropFirst()).flatMap { [$0, ($0 + $1) / 2] } + [g[g.count - 1]] }
+        // The first beats of a quiet opening are easily missed: the count goes on back to the start.
+        let p = pace(Array(g.prefix(17))); while g[0] - p > -0.08 { g.insert(max(0, g[0] - p), at: 0) }
         return g
     }
     static func make(_ m: BeatMap, seconds: Double, seed: Int, look: Look = .none, aspect: Aspect = .tall, name: String = "") -> Made? {

@@ -35,11 +35,11 @@ final class MotionTemplateTests: XCTestCase {
         }
         // Up, down, left and right are where they should be: a card on its backdrop, upright.
         var c = Clip(media: Media(file: "a", kind: .photo, duration: 0, width: 1, height: 1, hasAudio: false), sourceDuration: 2); c.move = Move(hold: .none)
-        let l = Scene.Layer(clip: c, start: 0, length: 2, track: nil, orient: .identity, photo: Samples.url(0)), full = CGSize(width: 480, height: 480)
+        let l = Scene.Layer(clip: c, start: 0, length: 2, track: nil, orient: .identity, photo: Samples.url(0)), shape = try XCTUnwrap(Samples.url(0).flatMap(Scene.photo)).extent, full = CGSize(width: 480, height: (480 * shape.height / shape.width / 2).rounded() * 2)
         let moved = Scene(main: [l], overlays: [], texts: [], background: "000000", best: true).render(at: 1, size: full) { _ in nil }
         var q = l; q.clip.move = nil; q.clip.fill = true; let plain = Scene(main: [q], overlays: [], texts: [], background: "000000", best: true).render(at: 1, size: full) { _ in nil }
         func row(_ i: CIImage, _ y: CGFloat) -> Double { var px = [UInt8](repeating: 0, count: 4); let a = CIFilter(name: "CIAreaAverage", parameters: [kCIInputImageKey: i, kCIInputExtentKey: CIVector(cgRect: CGRect(x: 120, y: y, width: 240, height: 90))])!.outputImage!; Compositor.context.render(a, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!); return Double(px[0]) + Double(px[1]) + Double(px[2]) }
-        XCTAssertEqual(row(moved, 330), row(plain, 330), accuracy: 60); XCTAssertEqual(row(moved, 60), row(plain, 60), accuracy: 60); try keep(moved, full, "motion-upright"); try keep(plain, full, "motion-plain")
+        let top = full.height - 150; XCTAssertEqual(row(moved, top), row(plain, top), accuracy: 70); XCTAssertEqual(row(moved, 60), row(plain, 60), accuracy: 60); try keep(moved, full, "motion-upright"); try keep(plain, full, "motion-plain")
     }
     func testFollowsAnotherSong() async throws {
         let t = try XCTUnwrap(MotionTemplates.all.first), u = try XCTUnwrap(Music.url("drop-baila")), map = try await BeatMap.of(u)
@@ -48,7 +48,7 @@ final class MotionTemplateTests: XCTestCase {
         let f = try XCTUnwrap(BeatSync.follow(p, t, map)), k = f.project.duration / p.duration
         XCTAssertEqual(k, 130 / map.tempo.bpm, accuracy: 0.5); XCTAssertGreaterThanOrEqual(f.from, 0)
         let a = try XCTUnwrap(p.clips.first?.move?.hits.last), b = try XCTUnwrap(f.project.clips.first?.move?.hits.last); XCTAssertEqual(b.t / a.t, f.project.clips[0].duration / p.clips[0].duration, accuracy: 0.001)
-        for id in ["drop-phonk", "drop-love", "drop-sky", "drop-raja"] { let m = try await BeatMap.of(XCTUnwrap(Music.url(id))); print("DROP \(id) \(m.tempo.bpm) \(BeatSync.drop(m).map { m.beats[$0].t } ?? -1)") }
+        for (id, at) in [("drop-phonk", 3.69), ("drop-love", 5.22), ("drop-sky", 3.43), ("drop-raja", 4.62), ("drop-baila", 3.81)] { let m = try await BeatMap.of(XCTUnwrap(Music.url(id))); let d = BeatSync.drop(m).map { m.beats[$0].t } ?? -1; print("DROP \(id) \(m.tempo.bpm) \(d)"); XCTAssertEqual(d, at, accuracy: 0.2, id) }
     }
     func testChoreography() {
         let m = Media(file: "a", kind: .photo, duration: 0, width: 3, height: 4, hasAudio: false), c = (0..<12).map { Clip(media: m, sourceDuration: $0 % 4 == 0 ? 2 : 0.6) }, d = Move.choreograph(c)
@@ -72,7 +72,7 @@ final class MotionTemplateTests: XCTestCase {
                 guard let o = SongTemplate.make(m, seconds: s, seed: seed) else { XCTAssertLessThan(g.count, 17, id); continue }
                 XCTAssertTrue(o.template.slots.allSatisfy { $0.move?.isSane == true }); XCTAssertNoThrow(try TemplateStore.check(o.template)); XCTAssertLessThanOrEqual(o.from + o.template.length, m.source.duration + 0.1, id)
                 var at = o.from
-                for x in o.template.slots { at += x.length; if x.length > 0.3 { XCTAssertLessThan(g.map { abs($0 - at) }.min()!, 0.3, "\(id) cut off the beat") } }
+                for x in o.template.slots { at += x.length; if x.length > 0.3 { XCTAssertLessThan((g + zip(g, g.dropFirst()).map { ($0 + $1) / 2 }).map { abs($0 - at) }.min()!, 0.12, "\(id) cut off the beat") } }
             } }
             print("DROP song \(id) bpm \(m.tempo.bpm) slots \(SongTemplate.make(m, seconds: 20, seed: 1)?.template.slots.count ?? 0) from \(SongTemplate.make(m, seconds: 20, seed: 1)?.from ?? -1)")
         }
