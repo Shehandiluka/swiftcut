@@ -16,6 +16,7 @@ struct Template: Codable, Identifiable, Equatable {
         var clip: Clip?
         var accepts: Accepts?
         var label: String?
+        var move: Move?           // how a picture placed here performs, when `clip` doesn't say
     }
     struct Music: Codable, Equatable { var id: String; var start = 0.0, from = 0.0, duration: Double; var volume = 1.0, fadeIn = 0.0, fadeOut = 0.0; var volumeKeys: [Level]? }
     static let schema = "swiftcut.template/1", blank = "-"
@@ -43,6 +44,7 @@ struct Template: Codable, Identifiable, Equatable {
     var creator: String?          // the handle of whoever published it
     var code: String?
     var note: String?
+    var drop: Double?             // seconds in, where the music opens up
 
     var length: Double { var p = Project(name: ""); p.clips = slots.map(Template.empty); return p.duration }
     var places: Int { slots.count + (overlays?.count ?? 0) }
@@ -82,7 +84,7 @@ struct Template: Codable, Identifiable, Equatable {
     static func fit(_ m: Media, _ s: Slot, round: Int) -> Clip {
         var c = s.clip ?? Clip(media: m, sourceDuration: s.length)
         c.id = UUID(); c.media = m; c.sourceStart = 0; c.sound = nil; c.stab = nil
-        if s.clip == nil { c.fill = s.fill; c.fx = s.fx; c.look = s.look; c.sourceDuration = s.length }
+        if s.clip == nil { c.fill = s.fill; c.fx = s.fx; c.look = s.look; c.sourceDuration = s.length; c.move = s.move }
         c.transition = s.transition
         guard m.kind == .video else { c.sourceDuration = s.length; c.speed = 1; c.curve = []; return c }
         if s.clip == nil { c.curve = s.curve; c.volume = 0 } else if s.clip?.media.kind == .photo { c.speed = 1; c.curve = [] }
@@ -135,7 +137,8 @@ struct Template: Codable, Identifiable, Equatable {
         var s = Set<String>()
         for x in slots + (overlays ?? []) {
             s.insert("look." + x.look.rawValue); s.insert("fx." + x.fx.rawValue); s.insert("transition." + x.transition.kind.rawValue)
-            if let c = x.clip { s.insert("look." + c.look.rawValue); s.insert("fx." + c.fx.rawValue); s.insert("blend." + c.blend.rawValue); s.insert("mask." + c.pro.mask.shape.rawValue) }
+            if let c = x.clip { s.insert("look." + c.look.rawValue); s.insert("fx." + c.fx.rawValue); s.insert("blend." + c.blend.rawValue); s.insert("mask." + c.pro.mask.shape.rawValue); s.formUnion(c.move?.needs ?? []) }
+            s.formUnion(x.move?.needs ?? [])
         }
         for e in effects ?? [] { s.insert("fx." + e.fx.rawValue) }
         for t in texts { s.insert("font." + t.style.font); s.insert("text." + t.style.anim.rawValue); if let o = t.style.extra.out { s.insert("text." + o.rawValue) }; if let l = t.style.extra.loop { s.insert("loop." + l.rawValue) }; if let b = t.style.extra.badge { s.insert("badge." + b.rawValue) }; if let d = t.style.extra.drawn { s.insert("drawn." + d.rawValue) } }
@@ -143,7 +146,7 @@ struct Template: Codable, Identifiable, Equatable {
     }
     static let supported: Set<String> = {
         var s = Set(Look.allCases.map { "look." + $0.rawValue }); s.formUnion(Fx.allCases.map { "fx." + $0.rawValue }); s.formUnion(TransitionKind.allCases.map { "transition." + $0.rawValue }); s.formUnion(Blend.allCases.map { "blend." + $0.rawValue }); s.formUnion(MaskShape.allCases.map { "mask." + $0.rawValue })
-        s.formUnion(TextAnim.allCases.map { "text." + $0.rawValue }); s.formUnion(LoopAnim.allCases.map { "loop." + $0.rawValue }); s.formUnion(Badge.allCases.map { "badge." + $0.rawValue }); s.formUnion(Drawn.allCases.map { "drawn." + $0.rawValue }); s.formUnion(TextDrawing.fonts.map { "font." + $0.id })
+        s.formUnion(TextAnim.allCases.map { "text." + $0.rawValue }); s.formUnion(LoopAnim.allCases.map { "loop." + $0.rawValue }); s.formUnion(Badge.allCases.map { "badge." + $0.rawValue }); s.formUnion(Drawn.allCases.map { "drawn." + $0.rawValue }); s.formUnion(TextDrawing.fonts.map { "font." + $0.id }); s.formUnion(Move.known)
         return s
     }()
 
@@ -165,6 +168,8 @@ struct Template: Codable, Identifiable, Equatable {
         }
         let r = CGRect(origin: .zero, size: size).applying(tf), ratio = abs(r.width / max(1, abs(r.height)))
         var t = Template(name: name, slots: slots(cuts: cuts, beats: beats, total: total))
+        // The cuts are its own; the dance between them is made to suit.
+        for (i, c) in Move.choreograph(t.slots.map(Template.empty)).enumerated() { t.slots[i].move = c.move; t.slots[i].transition = Transition() }
         t.aspect = ratio < 0.7 ? .tall : ratio < 0.92 ? .feed : ratio < 1.3 ? .square : .wide
         t.sound = sound
         return t
@@ -217,7 +222,8 @@ struct Template: Codable, Identifiable, Equatable {
 
 struct Loop: Identifiable, Codable, Equatable { let id: String, si: String, en: String, bpm: Double }
 enum Music {
-    static let all = [Loop(id: "baila", si: "බයිලා", en: "Baila", bpm: 126), Loop(id: "beat", si: "බීට්", en: "Beat", bpm: 120), Loop(id: "lofi", si: "ලෝෆයි", en: "Lo-fi", bpm: 84), Loop(id: "calm", si: "සන්සුන්", en: "Calm", bpm: 72)]
+    static let all = [Loop(id: "baila", si: "බයිලා", en: "Baila", bpm: 126), Loop(id: "beat", si: "බීට්", en: "Beat", bpm: 120), Loop(id: "lofi", si: "ලෝෆයි", en: "Lo-fi", bpm: 84), Loop(id: "calm", si: "සන්සුන්", en: "Calm", bpm: 72),
+        Loop(id: "drop-phonk", si: "ෆොන්ක් ඩ්‍රොප්", en: "Phonk drop", bpm: 130), Loop(id: "drop-love", si: "ආදර ඩ්‍රොප්", en: "Love drop", bpm: 92), Loop(id: "drop-baila", si: "බයිලා ඩ්‍රොප්", en: "Baila drop", bpm: 126), Loop(id: "drop-sky", si: "අහස් ඩ්‍රොප්", en: "Sky drop", bpm: 140), Loop(id: "drop-raja", si: "රජ ඩ්‍රොප්", en: "Royal drop", bpm: 104)]
     static func find(_ id: String) -> Loop? { all.first { $0.id == id } ?? Library.shared.music.first { $0.id == id } }
     static func title(_ id: String) -> String { find(id)?.en ?? id }
     /// Bundled, or fetched from the library before.
@@ -264,7 +270,7 @@ enum TemplateStore {
     static func check(_ t: Template) throws -> Template {
         func ok(_ v: Double, _ r: ClosedRange<Double>) -> Bool { v.isFinite && r.contains(v) }
         guard (1...200).contains(t.slots.count), t.texts.count <= 300, t.name.count <= 200, ok(t.volume, 0...4),
-              t.slots.allSatisfy({ ok($0.length, 0.05...600) && ok($0.transition.duration, 0...5) && $0.curve.count <= 50 && $0.curve.allSatisfy { ok($0, 0.05...20) } }),
+              t.slots.allSatisfy({ ok($0.length, 0.05...600) && ok($0.transition.duration, 0...5) && $0.curve.count <= 50 && $0.curve.allSatisfy { ok($0, 0.05...20) } && $0.move?.isSane != false }), t.drop.map({ ok($0, 0...7200) }) ?? true,
               t.texts.allSatisfy({ x in x.text.count <= 2000 && ok(x.start, 0...7200) && ok(x.duration, 0.05...7200) && ok(x.style.size, 4...600) && ok(x.style.strokeWidth, 0...2)
                   && x.words.count <= 500 && x.keys.count <= 500 && ([x.pose] + x.keys.map(\.pose)).allSatisfy { ok($0.x, -5...5) && ok($0.y, -5...5) && ok($0.scale, 0...30) && ok($0.rotation, -36000...36000) } })
         else { throw Store.ImportError.unreadable }
@@ -288,11 +294,15 @@ enum BuiltIn {
         "retro": R(beats: [2, 2, 4, 2, 2, 4], tr: [.glitch, .none], fx: [.vhs, .grain], look: .vintage),
         "quick": R(beats: [2, 1, 1, 2, 1, 1, 2, 1, 1, 4], tr: [.none, .none, .flash], fx: [.pulse, .none, .shake], look: .vivid)
     ]
+    private static func empty(_ s: Template.Slot) -> Clip { Template.empty(s) }
     private static func t(_ name: String, _ kind: String, _ music: String, _ tint: String, _ lines: [String], font: String = "SCRound", colour: String = "FFFFFF", aspect: Aspect = .tall) -> Template {
         let r = rhythm[kind]!, beat = 60 / (Music.all.first { $0.id == music }?.bpm ?? 120)
         var out = Template(name: name, slots: r.beats.enumerated().map { i, b in
             .init(length: b * beat, transition: Transition(kind: r.tr[i % r.tr.count], duration: 0.4), fx: r.fx[i % r.fx.count], look: r.look, curve: b >= 4 ? r.curve : [])
         })
+        // Pictures perform here too: gently for quiet kinds, all out for the rest.
+        let calm = kind == "love" || kind == "memory", moves = Move.choreograph(out.slots.map(empty), strength: calm ? 0.7 : 1)
+        for i in out.slots.indices { out.slots[i].move = moves[i].move; if calm { out.slots[i].move?.hits.removeAll { $0.kind == .rgb } }; out.slots[i].transition = Transition(); if [.pulse, .shake, .drift].contains(out.slots[i].fx) { out.slots[i].fx = .none } }
         out.music = music; out.tint = tint; out.aspect = aspect
         let len = out.length, part = len / Double(max(1, lines.count))
         out.texts = lines.enumerated().map { i, s in

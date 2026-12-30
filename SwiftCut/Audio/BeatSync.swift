@@ -102,6 +102,7 @@ extension Clip {
     /// The same clip, lasting `length` seconds on the timeline. A video that is too short starts earlier, and only then slows down.
     func fitted(to length: Double) -> Clip {
         var c = self; let length = max(0.1, length)
+        c.move = move?.scaled(length / max(0.01, duration))
         guard media.kind == .video else { c.sourceDuration = length; return c }
         let per = duration / max(0.001, sourceDuration), need = length / per
         if need <= media.duration { c.sourceDuration = need; c.sourceStart = max(0, min(sourceStart, media.duration - need)) } else { c.sourceStart = 0; c.sourceDuration = media.duration; c.speed = max(0.1, speed * media.duration / need) }

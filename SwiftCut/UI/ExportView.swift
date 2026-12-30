@@ -8,6 +8,7 @@ struct ExportView: View {
     @ObservedObject private var center = ExportCenter.shared
     @State private var options = ExportView.kept
     @State private var more = false
+    @State private var silent = false
     @State private var saved = false
     @State private var problem: String?
     static var kept: ExportOptions { UserDefaults.standard.data(forKey: "exportOptions").flatMap { try? JSONDecoder().decode(ExportOptions.self, from: $0) } ?? .init() }
@@ -18,8 +19,8 @@ struct ExportView: View {
             switch center.state {
             case .done(let r): ready(r)
             case .running(let v): running(v)
-            case .cut: message("moon.zzz", L("App එක වැහුව නිසා export එක නැවතුණා. මුල ඉඳන් ආයෙත් කරන්න පුළුවන්.", "The export stopped because the app was left. It can start again from the beginning."), L("ආයෙත් පටන් ගන්න", "Start again")) { center.start(project, options) }
-            case .failed(let s): message("exclamationmark.triangle", s, L("ආයෙ උත්සාහ කරන්න", "Try again")) { center.start(project, options) }
+            case .cut: message("moon.zzz", L("App එක වැහුව නිසා export එක නැවතුණා. මුල ඉඳන් ආයෙත් කරන්න පුළුවන්.", "The export stopped because the app was left. It can start again from the beginning."), L("ආයෙත් පටන් ගන්න", "Start again")) { center.start(sent, options) }
+            case .failed(let s): message("exclamationmark.triangle", s, L("ආයෙ උත්සාහ කරන්න", "Try again")) { center.start(sent, options) }
             case .idle: choices
             }
         }.padding(20).background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text).interactiveDismissDisabled(center.busy).errorAlert($problem)
@@ -55,6 +56,7 @@ struct ExportView: View {
                 }
             }
             Button { withAnimation(.easeOut(duration: 0.2)) { more.toggle() } } label: { HStack { Text(L("තව settings", "More settings")).font(.system(size: 15, weight: .medium)); Spacer(); Image(systemName: "chevron.down").rotationEffect(.degrees(more ? 180 : 0)) }.foregroundStyle(Theme.quiet).frame(minHeight: 44).contentShape(Rectangle()) }.accessibilityIdentifier("moreExport")
+            if project.audios.contains(where: { !$0.isVoice && $0.role != .effect }) { VStack(alignment: .leading, spacing: 4) { Toggle(L("සින්දුව නැතුව export කරන්න", "Export without the song"), isOn: $silent).font(.system(size: 15, weight: .medium)).tint(Theme.accent); Text(L("TikTok එකේදී එතන තියෙන official sound එකම දාන්න. එතකොට mute වෙන්නේ නැහැ. Video එකේ පටන් ගන්න තැනට sound එක ගළපන්න.", "Then add the official sound inside TikTok, so the video isn't muted. Line the sound up with where your song starts.")).font(.system(size: 12)).foregroundStyle(Theme.quiet) } }
             if more {
                 choice("Resolution", [720, 1080, 2160], options.height, { $0 == 2160 ? "4K" : "\($0)p" }) { options.height = $0; if !ExportOptions.supported($0, options.fps) { options.fps = 30 } }
                 choice("Frame rate", ExportOptions.rates.filter { ExportOptions.supported(options.height, $0) }, options.fps, { "\($0)" }) { options.fps = $0 }
@@ -67,8 +69,9 @@ struct ExportView: View {
                 if small { Text(L("ඔයාගේ clips වලට වඩා ලොකු size එකක්. ඒකෙන් පැහැදිලි වෙන්නේ නැහැ.", "This is larger than your clips, so it won't look any sharper.")) }
             }.font(.subheadline).foregroundStyle(Theme.quiet)
         } }.scrollIndicators(.hidden)
-        Button("Export") { if let d = try? JSONEncoder().encode(options) { UserDefaults.standard.set(d, forKey: "exportOptions") }; center.start(project, options) }.buttonStyle(BigButton()).accessibilityIdentifier("runExport")
+        Button("Export") { if let d = try? JSONEncoder().encode(options) { UserDefaults.standard.set(d, forKey: "exportOptions") }; center.start(sent, options) }.buttonStyle(BigButton()).accessibilityIdentifier("runExport")
     }
+    private var sent: Project { guard silent else { return project }; var p = project; p.audios.removeAll { !$0.isVoice && $0.role != .effect }; return p }
     private var size: String { ByteCountFormatter.string(fromByteCount: options.bytes(project), countStyle: .file) }
     private var small: Bool { let m = project.clips.map { min($0.media.width, $0.media.height) }.max() ?? 0; return m > 0 && options.height >= 2160 && m < 1400 }
     private func choice<T: Hashable>(_ t: String, _ all: [T], _ now: T, _ name: @escaping (T) -> String, _ set: @escaping (T) -> Void) -> some View {

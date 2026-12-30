@@ -41,7 +41,7 @@ struct PanelView: View {
         case .speed: return "Speed"; case .volume: return "Volume"; case .look: return "Filters"; case .adjust: return "Adjust"; case .fx: return "Effects"; case .cutout: return "Cutout"; case .blend: return "Blend"; case .place: return "Position"
         case .transition: return "Transition"; case .canvas: return "Canvas"; case .words: return "Edit text"; case .style: return "Text style"; case .captions: return "Auto captions"; case .music: return "Music"; case .sfx: return "Sound FX"; case .fade: return "Fade"; case .mask: return "Mask"; case .chroma: return "Chroma key"; case .stickers: return "Stickers"; case .track: return "Track"; case .stab: return "Stabilize"; case .voice: return "Voice"
         case .auto: return "One-tap edit"; case .ask: return "Ask"; case .speak: return "AI voice"; case .translate: return "Translate captions"; case .retouch: return "Retouch"; case .erase: return "Remove object"
-        case .crop: return "Crop"; case .arrange: return "Arrange"; case .tracks: return "Tracks"; case .beats: return "Beat sync"
+        case .crop: return "Crop"; case .arrange: return "Arrange"; case .tracks: return "Tracks"; case .beats: return "Beat sync"; case .move: return "Motion"
         }
     }
     @ViewBuilder private var content: some View {
@@ -58,6 +58,7 @@ struct PanelView: View {
         case .look: LookPanel()
         case .adjust: AdjustPanel()
         case .fx: FxPanel()
+        case .move: MotionPanel(e: e)
         case .blend: VStack(spacing: 10) {
             Strip(Blend.allCases, now: e.clip?.blend, name: \.name) { v in e.liveClip { $0.blend = v }; e.settle() }
             pad { if let p = e.pose { Slide("Opacity", p.opacity, 0...1, percent: true, rest: 1) { v in var q = p; q.opacity = v; e.setPose(q) } } } }

@@ -1,0 +1,55 @@
+import Foundation
+
+/// Templates where every photo performs. They are written in beats in Tools/motion/templates.py and kept in motion.json.
+/// All of their songs hold back for two bars and then drop, so the ninth beat is where everything begins.
+enum MotionTemplates {
+    private struct Line: Decodable {
+        struct Shot: Decodable { var beats: Double, stage: Move.Stage, enter: Move.Swing, leave: Move.Swing, hold: Move.Hold, hits: [Move.Hit], power: Double, count: Int? }
+        var id: UUID, key: String, si: String, en: String, song: String, look: Look, tint: String, group: String, one: Bool, shots: [Shot]
+    }
+    static let dropBeat = 8.0
+    private static let lines: [Line] = {
+        guard let u = Bundle.main.url(forResource: "motion", withExtension: "json"), let d = try? Data(contentsOf: u) else { return [] }
+        return (try? JSONDecoder().decode([Line].self, from: d)) ?? []
+    }()
+    static let all: [Template] = lines.map { l in
+        let bpm = Music.all.first { $0.id == l.song }?.bpm ?? 120, beat = 60 / bpm
+        var t = Template(name: L(l.si, l.en), slots: l.shots.map { s in
+            var m = Move(stage: s.stage, enter: s.enter, leave: s.leave, hold: s.hold, hits: s.hits, power: s.power, count: s.count); m = m.scaled(beat)
+            var o = Template.Slot(length: s.beats * beat); o.look = l.look; o.move = m; o.accepts = .any; return o
+        })
+        t.id = l.id; t.music = l.song; t.tint = l.tint; t.bpm = bpm; t.drop = dropBeat * beat; return t
+    }
+    static let group: [UUID: String] = Dictionary(uniqueKeysWithValues: lines.map { ($0.id, $0.group) })
+    static let groups: [String] = lines.reduce(into: []) { if !$0.contains($1.group) { $0.append($1.group) } }
+    /// One photo is enough for these.
+    static let single: Set<UUID> = Set(lines.filter(\.one).map(\.id))
+    /// The film that shows it, drawn beforehand from the same numbers.
+    static func film(_ t: Template) -> URL? { lines.first { $0.id == t.id }.flatMap { Bundle.main.url(forResource: "film-" + $0.key, withExtension: "mp4") } }
+}
+
+extension BeatSync {
+    /// Where a song opens up: the first beat of the bar before which it is quietest and after which it is loudest.
+    static func drop(_ m: BeatMap, before: Int = 8) -> Int? {
+        let b = m.beats; guard b.count > before + 8 else { return nil }
+        func loud(_ t: Double) -> Double { switch m.sections.first(where: { t >= $0.start && t < $0.end })?.energy { case .high: return 1; case .low: return 0; default: return 0.5 } }
+        let v = b.map { $0.strength * 0.5 + loud($0.t) }; var best: (i: Int, jump: Double)?
+        for i in before..<(b.count - 8) where b[i].downbeat {
+            let a = v[(i - 8 < 0 ? 0 : i - 8)..<i].reduce(0, +) / 8, c = v[i..<(i + 8)].reduce(0, +) / 8, jump = c - a
+            if jump > (best?.jump ?? 0.06) + 0.02 { best = (i, jump) }
+        }
+        return best?.i
+    }
+    /// Moves a motion template onto another song: its beats become the song's, and its drop falls on the song's drop.
+    static func follow(_ p: Project, _ t: Template, _ map: BeatMap) -> (project: Project, from: Double)? {
+        guard let bpm = t.bpm, bpm > 30, t.slots.contains(where: { $0.move != nil || $0.clip?.move != nil }), map.isSure, map.tempo.bpm > 20 else { return nil }
+        // A song counted at half or double pace is danced to at the pace the template was made for.
+        var beat = 60 / map.tempo.bpm; let own = 60 / bpm
+        while beat > own * 1.45 { beat /= 2 }; while beat < own / 1.45 { beat *= 2 }
+        let lead = t.drop ?? 0, before = Int((lead / own).rounded()), first = map.beats.first(where: \.downbeat)?.t ?? 0
+        var from = first
+        if let d = drop(map, before: min(8, max(1, before))) { from = map.beats[d].t - Double(before) * beat; while from < 0 { from += beat * 4 } }
+        var at = 0.0; let marks = p.clips.map { c -> Double in at += c.duration / own * beat; return at }
+        return (fit(p, marks: marks), from)
+    }
+}

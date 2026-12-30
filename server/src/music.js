@@ -1,7 +1,7 @@
 // Which music may be inside a published template: only tracks whose licence says so, and that nobody has taken down.
 import library from '../../library/index.json' with { type: 'json' };
 import { fail } from './util.js';
-const BUNDLED = ['baila', 'beat', 'lofi', 'calm'];             // made by Swift Labs, inside the app
+const BUNDLED = ['baila', 'beat', 'lofi', 'calm', 'drop-phonk', 'drop-love', 'drop-baila', 'drop-sky', 'drop-raja'];             // made by Swift Labs, inside the app
 const today = () => new Date().toISOString().slice(0, 10);
 export function mayPublish(id, day = today(), list = library.music) {
   if (BUNDLED.includes(id)) return true;

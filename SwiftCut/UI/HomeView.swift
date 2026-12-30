@@ -25,6 +25,7 @@ struct HomeView: View {
                     Heading(L("දිගටම කරන්න", "Keep going")) { r.tab = .projects }
                     ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 12) { ForEach(r.projects.prefix(8)) { p in Button { r.resume(p) } label: { Recent(p: p) }.buttonStyle(Press()) } }.padding(.horizontal, 18) }
                 }
+                shelf(L("බීට් එකට නටන ෆොටෝ", "Photos that dance"), nil, MotionTemplates.all)
                 shelf(L("තෝරපු ඒවා", "Featured"), online("featured"), library.templates)
                 shelf(L("දැන් ජනප්‍රියයි", "Trending"), online("trending"), nil)
                 shelf(L("සිංහල", "Sinhala"), online("sinhala"), group(["සුබ අලුත් අවුරුද්දක්", "වෙසක් එළි", "කඩේ දැන්වීම", "ගොවිපල", "පවුලේ මතක", "යාළුවෝ"]))
@@ -52,13 +53,13 @@ struct HomeView: View {
     private var mine: [Template] {
         let all = library.templates + BuiltIn.all, liked = Set(hearts.all(.template)), used = Set(r.projects.prefix(20).compactMap { $0.from?.id.uuidString })
         let looks = Set(all.filter { liked.contains($0.id.uuidString) || used.contains($0.id.uuidString) }.flatMap { $0.slots.map(\.look) }.filter { $0 != .none }); guard !looks.isEmpty else { return [] }
-        return Array(all.filter { t in !used.contains(t.id.uuidString) && t.slots.contains { looks.contains($0.look) } }.prefix(10))
+        return Array(all.filter { t in MotionTemplates.group[t.id] == nil && !used.contains(t.id.uuidString) && t.slots.contains { looks.contains($0.look) } }.prefix(10))
     }
     @ViewBuilder private func shelf(_ title: String, _ a: [Template]?, _ b: [Template]?) -> some View {
         let l = a?.isEmpty == false ? a! : b ?? []
         if !l.isEmpty {
             Heading(title) { r.tab = .templates }
-            ScrollView(.horizontal, showsIndicators: false) { LazyHStack(alignment: .top, spacing: 12) { ForEach(l.prefix(12)) { t in Button { r.cover = .template(t) } label: { TemplateCard(t: t).frame(width: 138) }.buttonStyle(Press()) } }.padding(.horizontal, 18) }.frame(height: 300)
+            ScrollView(.horizontal, showsIndicators: false) { LazyHStack(alignment: .top, spacing: 12) { ForEach(l.prefix(15)) { t in Button { r.cover = .template(t) } label: { TemplateCard(t: t).frame(width: 138) }.buttonStyle(Press()) } }.padding(.horizontal, 18) }.frame(height: 300)
         }
     }
     private var hero: some View {

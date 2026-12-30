@@ -20,6 +20,7 @@ struct Built {
         let main = p.shows(.main) ? p.layout.map { layer($0.clip, $0.start, $0.into, $0.out) } : []
         let over = p.shows(.overlay) ? p.overlays.map { layer($0, $0.start, nil, nil) } : []
         let scene = Scene(main: main, overlays: over, texts: p.shows(.text) ? p.texts : [], effects: p.shows(.effect) ? p.effects : [], background: p.background, best: best)
+        if !best { scene.warm(min(even(full.width), even(full.height))) }
 
         var cuts = Set<CMTimeValue>([0, Builder.time(duration).value])
         for l in main + over { cuts.insert(Builder.time(l.start).value); cuts.insert(Builder.time(l.end).value) }

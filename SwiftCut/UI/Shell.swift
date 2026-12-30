@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 @main struct SwiftCutApp: App {
     init() { Demo.prepare(); Diagnostics.shared.start() }
@@ -13,6 +14,10 @@ import SwiftUI
     @Published var tab = Tab.home
     @Published var open: Opening?
     @Published var cover: Cover?
+    /// A song brought along from somewhere, waiting for a template.
+    @Published var carried: Song?
+    /// A video another app sent here: what it is for is asked first.
+    @Published var sent: URL?
     /// Waits until the screen before it has really gone.
     private var next: Opening?
     func left() { reload(); if let n = next { next = nil; open = n } }
@@ -36,7 +41,18 @@ import SwiftUI
     func arrive(_ u: URL) {
         if u.scheme == "swiftcut", u.host == "c" { Task { await code(u.lastPathComponent) }; return }
         let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
+        if u.isFileURL, let k = UTType(filenameExtension: u.pathExtension), k.conforms(to: .movie) || k.conforms(to: .audio) {
+            // Copied at once: the other app's file may be gone in a moment.
+            do { let f = try PickedFile(copy: u).url; if k.conforms(to: .audio) { carry(f, name: u.deletingPathExtension().lastPathComponent) } else { sent = f } } catch { problem = error.localizedDescription }
+            return
+        }
         do { var t = u.isFileURL ? try TemplateStore.read(u) : try TemplateLink.read(u); t.id = UUID(); received = t } catch let e as TemplateStore.Failure { problem = e.localizedDescription } catch { problem = L("මේ template file එක කියවන්න බැහැ.", "This template file can't be read.") }
+    }
+    func carry(_ u: URL, name: String) { carried = Song(url: u, name: name, origin: .imported); cover = nil; tab = .templates }
+    /// The rhythm of a finished video, as a template that keeps its song on this phone.
+    func learn(_ u: URL) async {
+        busy = L("වීඩියෝ එකේ cuts සහ beats හොයනවා…", "Finding its cuts and beats…"); defer { busy = nil }
+        do { let t = try await Task.detached { try await Template.learn(from: u, keepSound: true, name: L("වීඩියෝ එකේ විදියට", "Like that video")) { _ in } }.value; try TemplateStore.save(t); tab = .templates; cover = .template(t) } catch { problem = error.localizedDescription }
     }
     func code(_ c: String) async {
         busy = L("Template එක ගන්නවා…", "Getting the template…"); defer { busy = nil }
@@ -91,6 +107,11 @@ struct Shell: View {
         }
         .onChange(of: phase) { _, p in if p == .active { r.reload(); Sync.shared.run(); Studio.shared.follow() } else if p == .background { Studio.shared.stopFollowing() } }
         .onOpenURL { r.arrive($0) }
+        .confirmationDialog(L("මේ වීඩියෝ එකෙන් මොකද කරන්නේ?", "What should this video be used for?"), isPresented: Binding(get: { r.sent != nil }, set: { if !$0 { r.sent = nil } }), titleVisibility: .visible, presenting: r.sent) { u in
+            Button(L("සින්දුව ගන්න (ඊළඟට template එකක් තෝරන්න)", "Use its song (then pick a template)")) { r.carry(u, name: L("වීඩියෝ එකේ සින්දුව", "The video's song")) }
+            Button(L("මේ වගේම එකක් හදන්න", "Make one like it")) { Task { await r.learn(u) } }
+            Button(L("මේක edit කරන්න", "Edit it")) { Task { await r.film([u]) } }
+        } message: { _ in Text(L("ඔයාගේ, නැත්නම් අවසර තියෙන දේවල් විතරක් post කරන්න.", "Only post what is yours or what you may use.")) }
         .alert(L("Template එක එකතු කරන්නද?", "Add this template?"), isPresented: Binding(get: { r.received != nil }, set: { if !$0 { r.received = nil } }), presenting: r.received) { t in
             Button(L("එකතු කරන්න", "Add")) { do { try TemplateStore.save(t); r.tab = .templates; r.cover = .template(t) } catch { r.problem = error.localizedDescription } }
             Button(L("එපා", "Cancel"), role: .cancel) {}

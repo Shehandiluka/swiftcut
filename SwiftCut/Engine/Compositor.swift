@@ -3,7 +3,7 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 
 /// A frozen picture of the project that the compositor draws from.
-final class Scene {
+final class Scene: @unchecked Sendable {
     struct Layer {
         var clip: Clip
         var start: Double
@@ -40,6 +40,7 @@ final class Scene {
         // A splitting clip opens over the next one, so it is drawn last.
         let order = shown.count == 2 && shown[0].out?.kind == .split ? [shown[1], shown[0]] : shown
         for layer in order {
+            if let m = layer.clip.move, let img = perform(layer, m, t: t, size: size, frame: frame) { out = img.cropped(to: canvas); continue }
             guard let raw = picture(layer, t: t, frame: frame) else { continue }
             let local = min(max(0, t - layer.start), layer.length)
             var img = place(raw, layer.clip, local, size, blurBack: background == "blur", over: black)
@@ -68,8 +69,38 @@ final class Scene {
         return out
     }
 
-    /// The clip's own picture: straightened, cut out, coloured. Its size is unchanged.
-    private func picture(_ l: Layer, t: Double, frame: (CMPersistentTrackID) -> CVPixelBuffer?) -> CIImage? {
+    // MARK: motion
+    private func perform(_ l: Layer, _ m: Move, t: Double, size: CGSize, frame: (CMPersistentTrackID) -> CVPixelBuffer?) -> CIImage? {
+        guard Stagehand.shared.isReady, let at = main.firstIndex(where: { $0.clip.id == l.clip.id }) else { return nil }
+        let local = min(max(0, t - l.start), l.length), long = min(best ? 2400 : 1500, max(size.width, size.height) * 1.2), short = min(1100, size.width * 0.9)
+        let me: Moves.Still, small: Moves.Still
+        if l.photo != nil {
+            guard let a = still(l, long) else { return nil }; me = a; small = m.stage == .full || m.stage == .depth ? a : still(l, short) ?? a
+        } else {
+            guard let p = picture(l, t: t, plain: true, frame: frame), let x = Stagehand.shared.texture(p, longest: max(size.width, size.height)) else { return nil }
+            me = Moves.Still(id: UUID().uuidString, big: x, wide: Double(p.extent.width), tall: Double(p.extent.height), focus: Props.shared.focus(p, key: "video-\(l.clip.media.file)-\(Int(l.clip.sourceStart))")); small = me
+        }
+        // The project's other photos, each once, starting after this one.
+        var rest: [Moves.Still] = [], seen: Set<String> = [l.clip.media.file]
+        if m.stage != .full, m.stage != .card, m.stage != .depth { for k in 1..<max(2, main.count) { let o = main[(at + k) % main.count]; if o.photo != nil, seen.insert(o.clip.media.file).inserted, let s = still(o, short) { rest.append(s) } } }
+        let before = at > 0 && main[at - 1].photo != nil && (m.stage == .cube || m.stage == .slats || m.stage == .trio) ? still(main[at - 1], m.stage == .cube ? long : short) : nil
+        let out = Moves.draw(m, me: me, small: small, others: rest, before: before, soft: { Props.shared.blurred($0) }, layers: {
+            guard let u = l.photo else { return nil }; return Props.shared.layers(l.clip, u, longest: long) { self.picture(l, t: l.start, plain: true, frame: { _ in nil }) }
+        }, at: local, length: l.length, index: at, pose: l.clip.pose, size: size, best: best)
+        return out.map { l.clip.fx == .none ? $0 : ImageWork.fx($0, l.clip.fx, t: local, length: l.length, amount: l.clip.pro.fxAmount) }
+    }
+    private func still(_ l: Layer, _ longest: CGFloat) -> Moves.Still? {
+        guard let u = l.photo else { return nil }
+        return Props.shared.still(l.clip, u, longest: longest) { self.picture(l, t: l.start, plain: true, frame: { _ in nil }) }
+    }
+    /// Gets the small copies ready before a wall of them is needed.
+    func warm(_ width: CGFloat) {
+        guard main.contains(where: { $0.clip.move.map { ![.full, .card, .depth].contains($0.stage) } ?? false }) else { return }
+        Task.detached(priority: .utility) { [self] in for l in main where l.photo != nil { autoreleasepool { _ = still(l, min(1100, width * 0.9)) } } }
+    }
+
+    /// The clip's own picture: straightened, cut out, coloured. Its size is unchanged. `plain` leaves out the effect, which a performance gets afterwards.
+    private func picture(_ l: Layer, t: Double, plain: Bool = false, frame: (CMPersistentTrackID) -> CVPixelBuffer?) -> CIImage? {
         var img: CIImage, wide = 1.0
         if let u = l.photo { guard let p = Scene.photo(u) else { return nil }; img = p }
         else if let id = l.track, let b = frame(id) {
@@ -102,7 +133,7 @@ final class Scene {
         img = ImageWork.adjust(img, c.adjust)
         img = ImageWork.grade(img, c.pro.grade, lut: l.lut.flatMap(Lut.load))
         img = ImageWork.look(img, c.look, Level.value(c.lookKeys, rest: c.lookAmount, at: t - l.start))
-        img = ImageWork.fx(img, c.fx, t: t - l.start, length: l.length, amount: c.pro.fxAmount)
+        if !plain { img = ImageWork.fx(img, c.fx, t: t - l.start, length: l.length, amount: c.pro.fxAmount) }
         return ImageWork.mask(img, c.pro.mask)
     }
 

@@ -140,3 +140,38 @@ struct BeatFix: View {
         let one = map.beats.first(where: \.downbeat)?.t ?? map.beats.first?.t ?? 0; map = BeatSync.with(map, times: BeatSync.grid(bpm: bpm, through: one, duration: map.source.duration), bpm: bpm)
     }
 }
+
+/// How the chosen picture performs, or a whole performance for every clip at once.
+struct MotionPanel: View {
+    @ObservedObject var e: Editor
+    private enum Part: String, CaseIterable { case scene = "Scene", enter = "In", leave = "Out", hold = "Between", beat = "On the beat" }
+    @State private var part = Part.scene
+    private var m: Move { e.clip?.move ?? Move() }
+    var body: some View {
+        VStack(spacing: 10) {
+            Strip(Part.allCases, now: part, name: \.rawValue) { part = $0 }
+            switch part {
+            case .scene: Strip([nil] + Move.Stage.allCases.map(Optional.some), now: e.clip?.move?.stage, name: { $0.map(\.name) ?? "None" }) { v in e.liveClip { c in if let v { var x = c.move ?? Move(); x.stage = v; c.move = x } else { c.move = nil } }; e.settle() }
+            case .enter: Strip(Move.Swing.allCases, now: m.enter, name: \.name) { v in set { $0.enter = v } }
+            case .leave: Strip(Move.Swing.allCases, now: m.leave, name: \.name) { v in set { $0.leave = v } }
+            case .hold: Strip(Move.Hold.allCases, now: m.hold, name: \.name) { v in set { $0.hold = v } }
+            case .beat: Strip([Move.Kick.pulse, .shake, .swingl, .swingr, .kickl, .kickr, .flash, .rgb, .glow, .blink, .mono], now: nil, name: { (m.hits.contains { h in h.kind == $0 } ? "✓ " : "") + $0.name }) { k in toggle(k) }
+            }
+            HStack(spacing: 10) {
+                Button(L("ඔක්කොම clips නටවන්න", "Make every clip dance")) { Haptic.snap(); e.edit { p in p.clips = Move.choreograph(p.clips) } }.buttonStyle(BigButton())
+                if e.project.clips.contains(where: { $0.move != nil }) { Button(L("අයින් කරන්න", "Remove all")) { e.edit { p in for i in p.clips.indices { p.clips[i].move = nil } } }.buttonStyle(BigButton(fill: Theme.raised, ink: Theme.text)) }
+            }.padding(.horizontal, 18)
+        }
+    }
+    private func set(_ f: @escaping (inout Move) -> Void) { e.liveClip { c in var x = c.move ?? Move(); f(&x); c.move = x; c.transition = Transition() }; e.settle() }
+    /// On every beat of the music that falls inside the clip, or in its middle when there is no music.
+    private func toggle(_ k: Move.Kick) {
+        guard let c = e.clip, let at = e.project.layout.first(where: { $0.clip.id == c.id }) else { return }
+        let song = e.project.audios.first { !$0.isVoice && !$0.beats.isEmpty }, beats = song.map { a in a.beats.map { $0 - a.sourceStart + a.start - at.start }.filter { $0 > -0.03 && $0 < c.duration - 0.12 } } ?? []
+        set { m in if m.hits.contains(where: { $0.kind == k }) { m.hits.removeAll { $0.kind == k } } else { m.hits += (beats.isEmpty ? [c.duration / 2] : beats.prefix(12).map { max(0, $0) }).map { Move.Hit(t: $0, kind: k) } } }
+    }
+}
+extension Move.Stage { var name: String { switch self { case .full: return "Full screen"; case .card: return "3D print"; case .depth: return "3D photo"; case .cube: return "Cube"; case .ring: return "Carousel"; case .wall: return "Photo wall"; case .tunnel: return "Tunnel"; case .pile: return "Photo pile"; case .slats: return "Strips"; case .trio: return "Three parts" } } }
+extension Move.Swing { var name: String { switch self { case .none: return "Cut"; case .left: return "Left"; case .right: return "Right"; case .up: return "Up"; case .down: return "Down"; case .zoom: return "Zoom in"; case .pull: return "Zoom out"; case .spin: return "Spin"; case .unspin: return "Spin back"; case .twist: return "Zoom spin"; case .diag: return "Diagonal"; case .flip: return "3D flip"; case .tumble: return "3D tumble"; case .pop: return "Pop" } } }
+extension Move.Hold { var name: String { switch self { case .none: return "Still"; case .push: return "Push in"; case .ease: return "Pull back"; case .driftl: return "Drift left"; case .driftr: return "Drift right"; case .rise: return "Rise"; case .orbit: return "3D orbit"; case .tilt: return "Tilt"; case .hand: return "Handheld" } } }
+extension Move.Kick { var name: String { switch self { case .pulse: return "Zoom hit"; case .shake: return "Shake"; case .swingl: return "Swing left"; case .swingr: return "Swing right"; case .kickl: return "3D left"; case .kickr: return "3D right"; case .flash: return "Flash"; case .rgb: return "Colour split"; case .glow: return "Glow"; case .blink: return "Strobe"; case .mono: return "Black & white"; case .drop: return "Drop"; case .turn: return "Turn" } } }

@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum Panel: String, Identifiable { case speed, volume, look, adjust, fx, cutout, blend, place, transition, canvas, words, style, captions, music, sfx, fade, mask, chroma, stickers, track, stab, voice, auto, ask, speak, translate, retouch, erase, crop, arrange, tracks, beats; var id: String { rawValue } }
+enum Panel: String, Identifiable { case speed, volume, look, adjust, fx, cutout, blend, place, transition, canvas, words, style, captions, music, sfx, fade, mask, chroma, stickers, track, stab, voice, auto, ask, speak, translate, retouch, erase, crop, arrange, tracks, beats, move; var id: String { rawValue } }
 /// What a new project should do as soon as its first clips are in.
 enum Intent: String { case captions, cutout, silence, auto, retouch, music, none }
 
@@ -134,6 +134,7 @@ struct EditorView: View {
         case .fade: return e.audio != nil
         case .volume: return e.audio != nil || e.clip?.media.hasAudio == true
         case .place: return e.pose != nil
+        case .move: if case .overlay = e.pick { return false }; return e.clip != nil
         case .speed: return e.clip?.media.kind == .video
         default: return e.clip != nil
         }
@@ -211,6 +212,7 @@ struct EditorView: View {
     @ViewBuilder private var clipTools: some View {
         let video = e.clip?.media.kind == .video, sound = e.clip?.media.hasAudio == true
         tool("Split", "square.split.2x1") { e.split() }
+        if case .overlay = e.pick {} else { tool("Motion", "move.3d") { open(.move) } }
         if video { tool("Speed", "gauge.with.needle") { open(.speed) } }
         if sound { tool("Volume", "speaker.wave.2") { open(.volume) }; tool("Voice", "waveform.and.mic") { open(.voice) } }
         tool("Delete", "trash") { e.remove() }

@@ -113,6 +113,11 @@
    "type": "string",
    "maxLength": 400,
    "x-text": true
+  },
+  "drop": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 7200
   }
  },
  "$defs": {
@@ -671,6 +676,9 @@
       "$ref": "#/$defs/level"
      },
      "maxItems": 200
+    },
+    "move": {
+     "$ref": "#/$defs/move"
     }
    },
    "description": "A clip as it was edited, with a blank in place of its media. Its own voice effects, LUT file and stabilising data are never in a template."
@@ -727,6 +735,9 @@
      "type": "string",
      "maxLength": 60,
      "x-text": true
+    },
+    "move": {
+     "$ref": "#/$defs/move"
     }
    }
   },
@@ -970,6 +981,71 @@
       "$ref": "#/$defs/level"
      },
      "maxItems": 200
+    }
+   }
+  },
+  "move": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "stage",
+    "enter",
+    "leave",
+    "hold",
+    "hits",
+    "power"
+   ],
+   "description": "How a picture performs: its scene, how it comes in and leaves, and what the beats do to it. Names an app doesn't know are listed in `requires`.",
+   "properties": {
+    "stage": {
+     "$ref": "#/$defs/word"
+    },
+    "enter": {
+     "$ref": "#/$defs/word"
+    },
+    "leave": {
+     "$ref": "#/$defs/word"
+    },
+    "hold": {
+     "$ref": "#/$defs/word"
+    },
+    "hits": {
+     "type": "array",
+     "maxItems": 64,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "t",
+       "kind",
+       "power"
+      ],
+      "properties": {
+       "t": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 7200
+       },
+       "kind": {
+        "$ref": "#/$defs/word"
+       },
+       "power": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 3
+       }
+      }
+     }
+    },
+    "power": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 3
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 24
     }
    }
   }

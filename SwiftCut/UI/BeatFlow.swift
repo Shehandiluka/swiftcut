@@ -11,13 +11,14 @@ struct BeatFlow: View {
     @State private var map: BeatMap?
     @State private var mode = BeatSync.Mode.auto
     @State private var joins = TransitionKind.none
+    @State private var dance = true
     @State private var look = Look.none
     @State private var aspect = Aspect.tall
     @State private var choosing = false
     @State private var busy: String?
     @State private var problem: String?
     @State private var kept = false
-    private var plan: Project? { guard !media.isEmpty, let a = song, let m = map else { return nil }; return BeatSync.project(media, song: a, map: m, mode: mode, transition: joins == .none ? Transition() : Transition(kind: joins, duration: 0.35), look: look, aspect: aspect, id: id, name: a.name) }
+    private var plan: Project? { guard !media.isEmpty, let a = song, let m = map else { return nil }; var p = BeatSync.project(media, song: a, map: m, mode: mode, transition: dance || joins == .none ? Transition() : Transition(kind: joins, duration: 0.35), look: look, aspect: aspect, id: id, name: a.name); if dance { p.clips = Move.choreograph(p.clips) }; return p }
     var body: some View {
         VStack(spacing: 0) {
             PageBar(title: "Photos to music") { EmptyView() }
@@ -33,7 +34,8 @@ struct BeatFlow: View {
                     }
                     if map != nil { part(3, L("රිද්මය", "The rhythm")) {
                         Strip(BeatSync.Mode.allCases.filter { $0 != .custom }, now: mode, name: \.name) { mode = $0 }.padding(.horizontal, -18)
-                        Strip([.none, .dissolve, .zoom, .whip, .flash, .warp, .blur, .push], now: joins, name: { $0 == .none ? "Cut" : $0.name }) { joins = $0 }.padding(.horizontal, -18)
+                        Toggle(L("Beat එකට නටවන්න (zoom, spin, 3D)", "Make them dance (zoom, spin, 3D)"), isOn: $dance).font(.system(size: 15, weight: .medium)).tint(Theme.accent)
+                        if !dance { Strip([.none, .dissolve, .zoom, .whip, .flash, .warp, .blur, .push], now: joins, name: { $0 == .none ? "Cut" : $0.name }) { joins = $0 }.padding(.horizontal, -18) }
                         Strip([.none, .vivid, .golden, .film, .teal, .dreamy, .mono], now: look, name: \.name) { look = $0 }.padding(.horizontal, -18)
                         Strip(Aspect.allCases, now: aspect, name: \.rawValue) { aspect = $0 }.padding(.horizontal, -18)
                     } }

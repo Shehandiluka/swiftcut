@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreImage
 import SwiftUI
 
@@ -87,14 +88,45 @@ struct TextPreview: View {
 struct TemplateMotion: View {
     let t: Template
     var large = false
-    var body: some View {
+    @Environment(\.accessibilityReduceMotion) private var calm
+    var body: some View { if let u = MotionTemplates.film(t), !calm { LoopFilm(url: u, sound: large) } else { drawn } }
+    private var drawn: some View {
         let full = t.aspect.size, w: CGFloat = large ? 270 : 162, s = CGSize(width: w, height: (w * full.height / full.width).rounded())
         Loop10(key: "tp-\(t.id)-\(large)", count: min(large ? 80 : 50, max(8, Int(t.length * 10))), size: s, maker: large ? .front : .shared) { i in TemplateMotion.scene(t).render(at: Double(i) / 10 + 0.02, size: s) { _ in nil } }
     }
     nonisolated static func scene(_ t: Template) -> Scene {
-        var p = Project(name: ""); p.clips = t.slots.map { x in var c = Template.empty(x); c.fx = x.fx; c.look = x.look; c.fill = true; return c }
+        var p = Project(name: ""); p.clips = t.slots.map { x in var c = Template.empty(x); c.fx = x.fx; c.look = x.look; c.fill = true; c.move = x.move ?? x.clip?.move; return c }
         let first = BuiltIn.all.firstIndex { $0.name == t.name }.map { $0 * 5 + $0 / 6 } ?? 0
         let layers = p.layout.enumerated().map { i, x in Scene.Layer(clip: x.clip, start: x.start, length: x.clip.duration, track: nil, orient: .identity, photo: Samples.url(first + i), into: x.into, out: x.out) }
         return Scene(main: layers, overlays: [], texts: t.texts, background: "000000", best: false)
     }
+}
+
+/// A short film that plays over and over. With sound only where one film fills the screen, and a tap turns that off.
+struct LoopFilm: View {
+    let url: URL
+    var sound = false
+    @State private var quiet = false
+    var body: some View {
+        LoopLayer(url: url, muted: !sound || quiet).background(Theme.raised)
+            .overlay(alignment: .bottomTrailing) { if sound { Button { quiet.toggle() } label: { Image(systemName: quiet ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.system(size: 14)).foregroundStyle(.white).frame(width: 36, height: 36).background(.black.opacity(0.45), in: Circle()).frame(width: 52, height: 52) }.accessibilityLabel(quiet ? L("සද්දය දාන්න", "Turn sound on") : L("සද්දය නවත්තන්න", "Turn sound off")) } }
+    }
+}
+private struct LoopLayer: UIViewRepresentable {
+    let url: URL, muted: Bool
+    final class V: UIView {
+        override static var layerClass: AnyClass { AVPlayerLayer.self }
+        private let player = AVQueuePlayer(); private var loop: AVPlayerLooper?; private var now: URL?
+        func show(_ u: URL, muted: Bool) {
+            player.isMuted = muted
+            if now != u {
+                now = u; loop = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: u)); let l = layer as! AVPlayerLayer; l.player = player; l.videoGravity = .resizeAspectFill
+                if !muted { try? AVAudioSession.sharedInstance().setCategory(.playback) }
+                player.play()
+            }
+        }
+        override func willMove(toWindow w: UIWindow?) { super.willMove(toWindow: w); if w == nil { player.pause() } else { player.play() } }
+    }
+    func makeUIView(context: Context) -> V { V() }
+    func updateUIView(_ v: V, context: Context) { v.show(url, muted: muted) }
 }

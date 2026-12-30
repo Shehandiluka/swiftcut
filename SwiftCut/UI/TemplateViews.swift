@@ -17,19 +17,19 @@ struct TemplatesView: View {
     @State private var problem: String?
     @State private var copied = false
 
-    private var groups: [String] { let base = BuiltIn.groups.map(\.0); return base + Library.shared.groups.subtracting(base).sorted() }
+    private var groups: [String] { let base = BuiltIn.groups.map(\.0); let m = MotionTemplates.groups.filter { !base.contains($0) }; return m + base + Library.shared.groups.subtracting(base + m).sorted() }
     private var strip: [String] { ["All"] + (own.isEmpty ? [] : ["Mine"]) + (hearts.all(.template).isEmpty ? [] : ["♥"]) + groups + (gallery.open ? Gallery.categories.map { "#" + $0 } : []) }
     private var query: String { r.find.hasPrefix("#") ? "" : r.find.trimmingCharacters(in: .whitespaces).lowercased() }
     /// Which shelf a category from the first screen means when there is no gallery to ask.
     private static let near = ["romantic": "Love", "wedding": "Love", "birthday": "Festive", "travel": "Travel", "cinematic": "Cinematic", "sinhala": "Festive", "family": "Life", "social": "Energy", "reels": "Energy", "tiktok": "Energy", "shorts": "Energy", "slideshow": "Love"]
     private var shown: [Template] {
-        let all = own + library.templates + BuiltIn.all
+        let all = own + MotionTemplates.all + library.templates + BuiltIn.all
         if !query.isEmpty { return all.filter { t in t.name.lowercased().holds(query) || t.texts.contains { $0.text.lowercased().holds(query) } || (library.group[t.id] ?? "").lowercased().holds(query) } + found }
         if group == "Mine" { return own }
         if group == "♥" { let l = hearts.all(.template); return (all + found).filter { l.contains($0.id.uuidString) } }
         if group.hasPrefix("#") { return found }
         if group == "All" { return all }
-        let g = BuiltIn.groups.first { $0.0 == group }?.1 ?? []; return library.templates.filter { library.group[$0.id] == group } + BuiltIn.all.filter { g.contains($0.name) }
+        let g = BuiltIn.groups.first { $0.0 == group }?.1 ?? []; return MotionTemplates.all.filter { MotionTemplates.group[$0.id] == group } + library.templates.filter { library.group[$0.id] == group } + BuiltIn.all.filter { g.contains($0.name) }
     }
     var body: some View {
         ScrollView {
@@ -40,6 +40,7 @@ struct TemplatesView: View {
                     Button { learn = true } label: { Label("From a video", systemImage: "waveform.badge.magnifyingglass").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).padding(.horizontal, 13).frame(height: 34).background(.white, in: Capsule()) }.buttonStyle(Press())
                 }.padding(.horizontal, 18).frame(height: 50)
                 FindField(text: Binding(get: { r.find.hasPrefix("#") ? "" : r.find }, set: { r.find = $0 }), hint: L("නමකින් හෝ අදහසකින් හොයන්න", "Search by name or idea"), id: "templateSearch").padding(.horizontal, 18)
+                if let s = r.carried { HStack(spacing: 10) { Image(systemName: "music.note"); Text(L("\(s.name): දැන් template එකක් තෝරන්න. මේ සින්දුවේ beat එකට හැදෙනවා.", "\(s.name): now pick a template. It will follow this song's beat.")).font(.system(size: 13, weight: .medium)).lineLimit(3); Spacer(minLength: 4); Button { r.carried = nil } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).frame(width: 40, height: 40) }.accessibilityLabel(L("සින්දුව අයින් කරන්න", "Remove the song")) }.padding(.leading, 14).background(Theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).padding(.horizontal, 18) }
                 if query.isEmpty { Strip(strip, now: group, name: { $0.hasPrefix("#") ? Gallery.title(String($0.dropFirst())) : $0 }) { group = $0 } }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 20) {
                     ForEach(shown) { t in
@@ -100,8 +101,8 @@ struct TemplateDetail: View {
                 Button { choosing = true } label: { HStack(spacing: 10) { Image(systemName: "music.note"); Text(song?.name ?? library.map(Music.title) ?? (t.sound != nil ? L("මේකේම සද්දය", "Its own sound") : L("Music නැහැ", "No music"))).lineLimit(1); Spacer(); Text(L("මාරු කරන්න", "Change")).foregroundStyle(Theme.quiet) }.font(.system(size: 14, weight: .medium)).padding(.horizontal, 14).frame(minHeight: 46).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)) }.buttonStyle(Press())
                 if song != nil { Toggle(L("Cuts මේ සින්දුවේ beat එකට ගන්න", "Move the cuts to this song's beat"), isOn: $match).font(.system(size: 14)).tint(Theme.accent).padding(.horizontal, 4) }
                 if t.premium == true, !shop.premium { Button(L("Premium එකෙන් අරින්න", "Unlock with Premium")) { r.cover = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { r.cover = .premium } }.buttonStyle(BigButton()) }
-                else { PhotosPicker(selection: $items, maxSelectionCount: t.places, selectionBehavior: .ordered, matching: .any(of: [.videos, .images])) { Text("Use template").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50).background(Theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous)) }.accessibilityIdentifier("useTemplate") }
-                Text(L("වීඩියෝ හෝ ෆොටෝ \(t.places)ක් දක්වා. අඩුවෙන් තේරුවොත් ඒවාම ආයෙත් පාවිච්චි වෙනවා.", "Up to \(t.places) videos or photos. If you choose fewer, they're used again.")).font(.system(size: 12)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
+                else { PhotosPicker(selection: $items, maxSelectionCount: MotionTemplates.single.contains(t.id) ? 1 : t.places, selectionBehavior: .ordered, matching: .any(of: [.videos, .images])) { Text("Use template").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50).background(Theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous)) }.accessibilityIdentifier("useTemplate") }
+                Text(MotionTemplates.single.contains(t.id) ? L("ෆොටෝ එකයි ඕන.", "One photo is all it needs.") : L("වීඩියෝ හෝ ෆොටෝ \(t.places)ක් දක්වා. අඩුවෙන් තේරුවොත් ඒවාම ආයෙත් පාවිච්චි වෙනවා.", "Up to \(t.places) videos or photos. If you choose fewer, they're used again.")).font(.system(size: 12)).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
             }.padding(.horizontal, 18)
         }.padding(.bottom, 12).background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text)
         .overlay { if let s = step { Busy(text: L("වීඩියෝ එක හදනවා", "Building your video"), value: Double(s) / Double(max(1, items.count))) } }
@@ -109,7 +110,7 @@ struct TemplateDetail: View {
         .errorAlert($problem)
         .alert(said ?? "", isPresented: Binding(get: { said != nil }, set: { if !$0 { said = nil } })) { Button("OK") {} }
         .confirmationDialog(L("@\(t.creator ?? "") block කරන්නද?", "Block @\(t.creator ?? "")?"), isPresented: $blocking, titleVisibility: .visible) { Button("Block", role: .destructive) { if let c = t.creator { Gallery.shared.block(c); dismiss() } } } message: { Text(L("එයාගේ templates ආයෙ පෙන්නන්නේ නැහැ. Profile → Privacy වලින් ආපහු ගන්න පුළුවන්.", "Their templates won't be shown again. You can undo this in Profile → Privacy.")) }
-        .onChange(of: items) { _, l in if !l.isEmpty { make(l) } }
+        .onChange(of: items) { _, l in if !l.isEmpty { make(l) } }.onAppear { if song == nil { song = r.carried } }
     }
     private var menu: some View {
         Menu {
@@ -134,11 +135,12 @@ struct TemplateDetail: View {
                 if let s, let i = p.audios.indices.first {
                     p.audios[i].origin = s.origin; p.audios[i].library = s.library
                     if sync, let map = try? await BeatMap.of(Store.url(id, p.audios[i].file)) {
+                        if let f = BeatSync.follow(p, t, map) { p = f.project; p.audios[i].sourceStart = min(f.from, max(0, p.audios[i].total - 1)); BeatSync.mark(&p.audios[i], map); p.audios[i].duration = min(p.audios[i].total - p.audios[i].sourceStart, p.mainEnd) } else {
                         // The template's own rhythm, counted in this song's beats.
                         let beat = 60 / max(40, map.tempo.bpm), from = map.beats.first(where: \.downbeat)?.t ?? 0; var at = 0.0
                         if map.isSure { let marks = p.clips.map { c -> Double in at += max(1, ((c.duration - c.transition.duration) / beat).rounded()) * beat; return at }; p = BeatSync.fit(p, marks: marks); p.audios[i].sourceStart = min(from, max(0, p.audios[i].total - 1)) }
                         BeatSync.mark(&p.audios[i], map); p.audios[i].duration = min(p.audios[i].total - p.audios[i].sourceStart, p.mainEnd)
-                    }
+                        } }
                 }
                 try Store.save(p); if let c = t.code { Task { await Gallery.shared.used(c) } }; step = nil; items = []; r.launch(p)
             } catch { Store.delete(id); problem = error.localizedDescription; step = nil; items = [] }

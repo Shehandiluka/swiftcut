@@ -182,6 +182,7 @@ struct Clip: Codable, Equatable, Identifiable {
     var crop: Crop?
     var volumeKeys: [Level]?      // over the clip's own time on the timeline
     var lookKeys: [Level]?
+    var move: Move?               // how it performs; takes the place of keyframes and transitions
 
     /// The size of what is shown of the media: turned, then cropped.
     var shown: CGSize {
@@ -234,6 +235,7 @@ struct Clip: Codable, Equatable, Identifiable {
         a.volumeKeys = Level.cut(volumeKeys, rest: volume, from: 0, to: t); b.volumeKeys = Level.cut(volumeKeys, rest: volume, from: t, to: whole)
         a.lookKeys = Level.cut(lookKeys, rest: lookAmount, from: 0, to: t); b.lookKeys = Level.cut(lookKeys, rest: lookAmount, from: t, to: whole)
         a.transition = Transition()
+        if let m = move { a.move!.leave = .none; a.move!.hits = m.hits.filter { $0.t < t }; b.move!.enter = .none; b.move!.hits = m.hits.filter { $0.t >= t }.map { var h = $0; h.t -= t; return h } }
         return (a, b)
     }
 }

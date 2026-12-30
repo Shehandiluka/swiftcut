@@ -1,7 +1,7 @@
 name: SwiftCut
 options: { bundleIdPrefix: com.swiftlabslk, deploymentTarget: { iOS: "17.0" }, createIntermediateGroups: true, developmentLanguage: en }
 settings:
-  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "2.0.0", CURRENT_PROJECT_VERSION: "1", CODE_SIGN_STYLE: Automatic, SWIFTCUT_API: "https://cut.swiftlabslk.com", TARGETED_DEVICE_FAMILY: "1", GENERATE_INFOPLIST_FILE: NO }
+  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "2.1.0", CURRENT_PROJECT_VERSION: "1", CODE_SIGN_STYLE: Automatic, SWIFTCUT_API: "https://cut.swiftlabslk.com", TARGETED_DEVICE_FAMILY: "1", GENERATE_INFOPLIST_FILE: NO }
 targets:
   SwiftCut:
     type: application
@@ -31,6 +31,7 @@ targets:
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
           - { CFBundleTypeName: SwiftCut template, CFBundleTypeRole: Editor, LSHandlerRank: Owner, LSItemContentTypes: [com.swiftlabslk.swiftcut.template] }
+          - { CFBundleTypeName: Video or song, CFBundleTypeRole: Editor, LSHandlerRank: Alternate, LSItemContentTypes: [public.movie, public.audio] }
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.swiftlabslk.swiftcut.template
             UTTypeDescription: SwiftCut template

@@ -63,7 +63,7 @@ struct MusicList: View {
     }
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) { source("From Files", "folder") { files = true }; source("From a video", "film") { video = true } }.padding(.horizontal, 18)
+            HStack(spacing: 8) { source("From Files", "folder") { files = true }; source(L("TikTok / වීඩියෝ එකකින්", "From TikTok / a video"), "film") { video = true } }.padding(.horizontal, 18)
             HStack(spacing: 8) { Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(Theme.quiet); TextField(L("සින්දු හොයන්න", "Search music"), text: $find).font(.system(size: 15)).autocorrectionDisabled().textInputAutocapitalization(.never).accessibilityIdentifier("musicSearch"); if !find.isEmpty { Button { find = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.quiet) }.accessibilityLabel(L("මකන්න", "Clear")) } }.padding(.horizontal, 12).frame(height: 40).background(Theme.raised, in: RoundedRectangle(cornerRadius: 10, style: .continuous)).padding(.horizontal, 18)
             Strip(moods, now: moods.contains(mood) ? mood : "All", name: { $0 }) { mood = $0 }
             ScrollView { LazyVStack(spacing: 4) {

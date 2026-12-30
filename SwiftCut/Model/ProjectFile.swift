@@ -52,7 +52,7 @@ enum ProjectFile {
     static func sane(_ p: Project) -> Bool {
         func ok(_ v: Double, _ lo: Double = -1e6, _ hi: Double = 1e6) -> Bool { v.isFinite && v >= lo && v <= hi }
         func pose(_ q: Pose) -> Bool { ok(q.x) && ok(q.y) && ok(q.scale, 0, 1000) && ok(q.rotation) && ok(q.opacity, -1, 2) }
-        func clip(_ c: Clip) -> Bool { ok(c.start, 0) && ok(c.sourceStart, 0) && ok(c.sourceDuration, 0) && ok(c.speed, 0.01, 1000) && ok(c.volume, 0, 100) && pose(c.pose) && c.curve.allSatisfy { ok($0, 0.001, 1000) } && c.keys.allSatisfy { ok($0.t) && pose($0.pose) } && ok(c.media.width, 0) && ok(c.media.height, 0) && ok(c.media.duration, 0) }
+        func clip(_ c: Clip) -> Bool { ok(c.start, 0) && ok(c.sourceStart, 0) && ok(c.sourceDuration, 0) && ok(c.speed, 0.01, 1000) && ok(c.volume, 0, 100) && pose(c.pose) && c.curve.allSatisfy { ok($0, 0.001, 1000) } && c.keys.allSatisfy { ok($0.t) && pose($0.pose) } && ok(c.media.width, 0) && ok(c.media.height, 0) && ok(c.media.duration, 0) && c.move?.isSane != false }
         return p.clips.count < 5000 && p.overlays.count < 5000 && p.texts.count < 20000 && p.audios.count < 5000 && (p.clips + p.overlays).allSatisfy(clip)
             && p.texts.allSatisfy { ok($0.start, 0) && ok($0.duration, 0) && ok($0.style.size, 0, 10000) && pose($0.pose) } && p.audios.allSatisfy { ok($0.start, 0) && ok($0.sourceStart, 0) && ok($0.duration, 0) && ok($0.volume, 0, 100) } && p.effects.allSatisfy { ok($0.start, 0) && ok($0.duration, 0) }
     }
