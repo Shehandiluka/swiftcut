@@ -151,11 +151,11 @@ struct MotionPanel: View {
         VStack(spacing: 10) {
             Strip(Part.allCases, now: part, name: \.rawValue) { part = $0 }
             switch part {
-            case .scene: Strip([nil] + Move.Stage.allCases.map(Optional.some), now: e.clip?.move?.stage, name: { $0.map(\.name) ?? "None" }) { v in e.liveClip { c in if let v { var x = c.move ?? Move(); x.stage = v; c.move = x } else { c.move = nil } }; e.settle() }
+            case .scene: Strip<Move.Stage?>([nil] + Move.Stage.allCases.map { Optional($0) }, now: .some(e.clip?.move?.stage), name: { $0?.name ?? "None" }) { v in e.liveClip { c in if let v { var x = c.move ?? Move(); x.stage = v; c.move = x } else { c.move = nil } }; e.settle() }
             case .enter: Strip(Move.Swing.allCases, now: m.enter, name: \.name) { v in set { $0.enter = v } }
             case .leave: Strip(Move.Swing.allCases, now: m.leave, name: \.name) { v in set { $0.leave = v } }
             case .hold: Strip(Move.Hold.allCases, now: m.hold, name: \.name) { v in set { $0.hold = v } }
-            case .beat: Strip([Move.Kick.pulse, .shake, .swingl, .swingr, .kickl, .kickr, .flash, .rgb, .glow, .blink, .mono], now: nil, name: { (m.hits.contains { h in h.kind == $0 } ? "✓ " : "") + $0.name }) { k in toggle(k) }
+            case .beat: Strip([Move.Kick.pulse, .shake, .swingl, .swingr, .kickl, .kickr, .flash, .rgb, .glow, .blink, .mono], now: nil, name: label) { k in toggle(k) }
             }
             HStack(spacing: 10) {
                 Button(L("ඔක්කොම clips නටවන්න", "Make every clip dance")) { Haptic.snap(); e.edit { p in p.clips = Move.choreograph(p.clips) } }.buttonStyle(BigButton())
@@ -163,6 +163,7 @@ struct MotionPanel: View {
             }.padding(.horizontal, 18)
         }
     }
+    private func label(_ k: Move.Kick) -> String { let on = m.hits.contains { $0.kind == k }; return (on ? "✓ " : "") + k.name }
     private func set(_ f: @escaping (inout Move) -> Void) { e.liveClip { c in var x = c.move ?? Move(); f(&x); c.move = x; c.transition = Transition() }; e.settle() }
     /// On every beat of the music that falls inside the clip, or in its middle when there is no music.
     private func toggle(_ k: Move.Kick) {
