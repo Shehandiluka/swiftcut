@@ -18,14 +18,14 @@ struct HomeView: View {
                 HStack(spacing: 8) {
                     quick("Vlog", "figure.walk.motion") { r.cover = .vlog(nil) }
                     quick("One-tap edit", "wand.and.stars") { r.start(.auto) }
-                    quick("Photo beat", "music.quarternote.3") { r.cover = .beats }
+                    quick(L("සින්දුවෙන්", "From a song"), "music.quarternote.3") { r.cover = .beats }
                     quick("Ad maker", "tag") { r.cover = .ad }
                 }.padding(.horizontal, 18).padding(.top, 12)
                 if !r.projects.isEmpty {
                     Heading(L("දිගටම කරන්න", "Keep going")) { r.tab = .projects }
                     ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 12) { ForEach(r.projects.prefix(8)) { p in Button { r.resume(p) } label: { Recent(p: p) }.buttonStyle(Press()) } }.padding(.horizontal, 18) }
                 }
-                shelf(L("බීට් එකට නටන ෆොටෝ", "Photos that dance"), nil, MotionTemplates.all)
+                shelf(L("බීට් එකට නටන ෆොටෝ", "Photos that dance"), nil, MotionTemplates.all) { r.cover = .feed }
                 shelf(L("තෝරපු ඒවා", "Featured"), online("featured"), library.templates)
                 shelf(L("දැන් ජනප්‍රියයි", "Trending"), online("trending"), nil)
                 shelf(L("සිංහල", "Sinhala"), online("sinhala"), group(["සුබ අලුත් අවුරුද්දක්", "වෙසක් එළි", "කඩේ දැන්වීම", "ගොවිපල", "පවුලේ මතක", "යාළුවෝ"]))
@@ -55,10 +55,10 @@ struct HomeView: View {
         let looks = Set(all.filter { liked.contains($0.id.uuidString) || used.contains($0.id.uuidString) }.flatMap { $0.slots.map(\.look) }.filter { $0 != .none }); guard !looks.isEmpty else { return [] }
         return Array(all.filter { t in MotionTemplates.group[t.id] == nil && !used.contains(t.id.uuidString) && t.slots.contains { looks.contains($0.look) } }.prefix(10))
     }
-    @ViewBuilder private func shelf(_ title: String, _ a: [Template]?, _ b: [Template]?) -> some View {
+    @ViewBuilder private func shelf(_ title: String, _ a: [Template]?, _ b: [Template]?, more: (() -> Void)? = nil) -> some View {
         let l = a?.isEmpty == false ? a! : b ?? []
         if !l.isEmpty {
-            Heading(title) { r.tab = .templates }
+            Heading(title) { if let more { more() } else { r.tab = .templates } }
             ScrollView(.horizontal, showsIndicators: false) { LazyHStack(alignment: .top, spacing: 12) { ForEach(l.prefix(15)) { t in Button { r.cover = .template(t) } label: { TemplateCard(t: t).frame(width: 138) }.buttonStyle(Press()) } }.padding(.horizontal, 18) }.frame(height: 300)
         }
     }
@@ -105,7 +105,7 @@ struct CreateView: View {
                 big("Start editing", L("Professional editor එකේ මුල ඉඳන්", "The full editor, from the beginning"), "scissors", Theme.accent) { r.start() }
                 big("Vlog", L("දවසේ clips ඔක්කොම දාන්න, ලෑස්ති vlog එකක් ගන්න", "All of the day's clips in, a finished vlog out"), "figure.walk.motion", Theme.raised, id: "createVlog") { r.cover = .vlog(nil) }
                 HStack(spacing: 10) {
-                    tile("Photos to music", L("ෆොටෝ සින්දුවේ beat එකට", "Photos on the beat of a song"), "music.quarternote.3") { r.cover = .beats }
+                    tile(L("සින්දුවෙන් template", "Song to template"), L("සින්දුවයි ෆොටෝයි දාන්න, ඉතුරු ටික auto", "Add a song and photos, the rest is done for you"), "music.quarternote.3") { r.cover = .beats }
                     tile("Use a template", L("ලෑස්ති රිද්මයකට ඔයාගේ clips", "A ready rhythm for your clips"), "rectangle.stack") { r.tab = .templates }
                 }
                 HStack(spacing: 10) {

@@ -115,6 +115,7 @@ struct Template: Codable, Identifiable, Equatable {
         if !known.isEmpty { t.sounds = known; t.music = known[0].id; t.volume = known[0].volume }
         else if let a = songs.first(where: { $0.role != .effect }) { t.sound = try Data(contentsOf: Store.url(p.id, a.sound?.file ?? a.file)); t.volume = a.volume }
         t.bpm = songs.compactMap(\.bpm).first ?? known.first.flatMap { SwiftCut.Music.find($0.id)?.bpm }
+        if let a = songs.first(where: { $0.role != .effect }), let d = a.drop, d >= a.sourceStart, d < a.sourceStart + a.duration { t.drop = d - a.sourceStart + a.start }
         t.requires = t.features; return t
     }
     /// What a template can't hold, said to the person instead of dropped in silence.

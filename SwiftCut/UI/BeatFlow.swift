@@ -1,3 +1,4 @@
+import AVFoundation
 import PhotosUI
 import SwiftUI
 
@@ -18,36 +19,54 @@ struct BeatFlow: View {
     @State private var busy: String?
     @State private var problem: String?
     @State private var kept = false
-    private var plan: Project? { guard !media.isEmpty, let a = song, let m = map else { return nil }; var p = BeatSync.project(media, song: a, map: m, mode: mode, transition: dance || joins == .none ? Transition() : Transition(kind: joins, duration: 0.35), look: look, aspect: aspect, id: id, name: a.name); if dance { p.clips = Move.choreograph(p.clips) }; return p }
+    @State private var seed = 1
+    @State private var seconds = 20.0
+    private var plan: Project? {
+        guard !media.isEmpty, let a = song, let m = map else { return nil }
+        if dance, let p = SongTemplate.project(media, song: a, map: m, seconds: seconds, seed: seed, look: look, aspect: aspect, id: id) { return p }
+        return BeatSync.project(media, song: a, map: m, mode: mode, transition: joins == .none ? Transition() : Transition(kind: joins, duration: 0.35), look: look, aspect: aspect, id: id, name: a.name)
+    }
+    private var ready: Bool { plan != nil && media.count >= (dance ? 1 : 2) }
     var body: some View {
         VStack(spacing: 0) {
-            PageBar(title: "Photos to music") { EmptyView() }
+            PageBar(title: L("සින්දුවෙන් template", "Song to template")) { EmptyView() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     part(1, L("ෆොටෝ හෝ වීඩියෝ", "Photos or videos")) {
                         if !media.isEmpty { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) { ForEach(media, id: \.file) { Thumb(id: id, m: $0) } } } }
-                        PhotosPicker(selection: $items, maxSelectionCount: 60, selectionBehavior: .ordered, matching: .any(of: [.images, .videos])) { Text(media.isEmpty ? L("2ත් 60ත් අතර තෝරන්න", "Choose 2 to 60") : L("\(media.count)ක් තේරුවා, වෙනස් කරන්න", "\(media.count) chosen, change")).font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 46).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)) }.accessibilityIdentifier("beatPhotos")
+                        PhotosPicker(selection: $items, maxSelectionCount: 60, selectionBehavior: .ordered, matching: .any(of: [.images, .videos])) { Text(media.isEmpty ? L("1ත් 60ත් අතර තෝරන්න", "Choose 1 to 60") : L("\(media.count)ක් තේරුවා, වෙනස් කරන්න", "\(media.count) chosen, change")).font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 46).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)) }.accessibilityIdentifier("beatPhotos")
                     }
                     part(2, L("සින්දුව", "The song")) {
                         Button { choosing = true } label: { HStack { Image(systemName: "music.note"); Text(song?.name ?? L("සින්දුවක් තෝරන්න", "Choose a song")).lineLimit(1); Spacer(); if song != nil { Text(L("මාරු කරන්න", "Change")).foregroundStyle(Theme.quiet) } }.font(.system(size: 15, weight: .semibold)).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 46).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)) }.buttonStyle(Press()).accessibilityIdentifier("beatSong")
+                        if song == nil { Text(L("TikTok එකේ සින්දුවක් නම්: ඒ video එකේ Share → Save video කරලා, මෙතන \"TikTok / වීඩියෝ එකකින්\" තෝරන්න.", "For a song on TikTok: tap Share, Save video there, then choose \"From TikTok / a video\" here.")).font(.system(size: 13)).foregroundStyle(Theme.quiet) }
                         if let m = map { BeatFix(map: Binding(get: { m }, set: { map = $0 })).padding(.horizontal, -18); BeatStrip(map: m, marks: BeatSync.marks(m, mode)).frame(height: 40) }
                     }
                     if map != nil { part(3, L("රිද්මය", "The rhythm")) {
-                        Strip(BeatSync.Mode.allCases.filter { $0 != .custom }, now: mode, name: \.name) { mode = $0 }.padding(.horizontal, -18)
                         Toggle(L("Beat එකට නටවන්න (zoom, spin, 3D)", "Make them dance (zoom, spin, 3D)"), isOn: $dance).font(.system(size: 15, weight: .medium)).tint(Theme.accent)
-                        if !dance { Strip([.none, .dissolve, .zoom, .whip, .flash, .warp, .blur, .push], now: joins, name: { $0 == .none ? "Cut" : $0.name }) { joins = $0 }.padding(.horizontal, -18) }
+                        if dance {
+                            Strip([15.0, 20, 30, 45, 60], now: seconds, name: { L("තත්පර \(Int($0))", "\(Int($0)) s") }) { seconds = $0 }.padding(.horizontal, -18)
+                            if ready, let p = plan { PlanPlayer(project: p, key: "\(seed)-\(seconds)-\(look.rawValue)-\(aspect.rawValue)-\(media.map(\.file).joined())-\(map?.tempo.bpm ?? 0)-\(map?.beats.first?.t ?? 0)-\(song?.file ?? "")").aspectRatio(aspect.size.width / aspect.size.height, contentMode: .fit).frame(maxHeight: 420).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+                            Button { Haptic.snap(); seed += 1 } label: { Label(L("වෙන විදියකට", "Another way"), systemImage: "dice") }.buttonStyle(BigButton(fill: Theme.raised, ink: Theme.text)).accessibilityIdentifier("beatShuffle")
+                        } else { Strip(BeatSync.Mode.allCases.filter { $0 != .custom }, now: mode, name: \.name) { mode = $0 }.padding(.horizontal, -18)
+                            Strip([.none, .dissolve, .zoom, .whip, .flash, .warp, .blur, .push], now: joins, name: { $0 == .none ? "Cut" : $0.name }) { joins = $0 }.padding(.horizontal, -18) }
                         Strip([.none, .vivid, .golden, .film, .teal, .dreamy, .mono], now: look, name: \.name) { look = $0 }.padding(.horizontal, -18)
                         Strip(Aspect.allCases, now: aspect, name: \.rawValue) { aspect = $0 }.padding(.horizontal, -18)
                     } }
                     if let p = plan { Text(L("ෆොටෝ \(media.count), තත්පර \(Int(p.mainEnd.rounded()))ක වීඩියෝ එකක්. ඊළඟට editor එකේ ඕන දෙයක් වෙනස් කරන්න පුළුවන්.", "\(media.count) pictures, \(Int(p.mainEnd.rounded())) seconds. You can change anything in the editor next.")).font(.system(size: 13)).foregroundStyle(Theme.quiet) }
                 }.padding(18)
             }
-            Button(L("වීඩියෝ එක හදන්න", "Make the video")) { make() }.buttonStyle(BigButton()).disabled(plan == nil || media.count < 2).opacity(plan == nil || media.count < 2 ? 0.4 : 1).padding(.horizontal, 18).padding(.bottom, 12).accessibilityIdentifier("beatMake")
+            Button(L("වීඩියෝ එක හදන්න", "Make the video")) { make() }.buttonStyle(BigButton()).disabled(!ready).opacity(ready ? 1 : 0.4).padding(.horizontal, 18).padding(.bottom, 12).accessibilityIdentifier("beatMake")
         }.background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text)
         .overlay { if let busy { Busy(text: busy) } }.errorAlert($problem)
         .sheet(isPresented: $choosing) { NavigationStack { MusicList { s in choosing = false; take(s) }.padding(.top, 8).background(Theme.surface.ignoresSafeArea()).foregroundStyle(Theme.text).navigationTitle("Music").navigationBarTitleDisplayMode(.inline) }.preferredColorScheme(.dark) }
         .onChange(of: items) { _, l in guard !l.isEmpty else { return }; busy = L("ෆොටෝ ගන්නවා…", "Bringing in the photos…"); Task { defer { busy = nil }; do { media = try await bring(l, into: id) { _ in }; if let m = media.first { let k = m.width / max(1, m.height); if media.count == 1 || media.allSatisfy({ ($0.width > $0.height) == (m.width > m.height) }) { aspect = k > 1.3 ? .wide : .tall } } } catch { problem = error.localizedDescription } } }
-        .onDisappear { if !kept { Store.delete(id) } }
+        .onDisappear { if !kept { Store.delete(id) } }.onAppear { if song == nil, let c = r.carried { take(c) } }
+        .task {
+            // Test runs only: drawn scenes and one of our own songs.
+            guard ProcessInfo.processInfo.arguments.contains("-song"), media.isEmpty else { return }
+            for i in 0..<5 { if let u = Samples.url(i), let m = try? await Store.importMedia(u, into: id) { media.append(m) } }
+            if let u = Music.url("drop-sky") { take(Song(url: u, name: Music.title("drop-sky"), origin: .bundled, library: "drop-sky")) }
+        }
     }
     private func part<V: View>(_ n: Int, _ t: String, @ViewBuilder _ v: () -> V) -> some View { VStack(alignment: .leading, spacing: 11) { HStack(spacing: 9) { Text("\(n)").font(.system(size: 13, weight: .bold).monospacedDigit()).foregroundStyle(Theme.ink).frame(width: 22, height: 22).background(.white, in: Circle()); Text(t).font(.system(size: 16, weight: .semibold)) }; v() } }
     private func take(_ s: Song) {
@@ -71,4 +90,28 @@ struct BeatStrip: View {
             }
         }.accessibilityLabel(L("Beats \(marks.count)ක් තෝරලා", "\(marks.count) beats chosen"))
     }
+}
+
+/// Plays a project that isn't saved yet, over and over. A new `key` means it has changed.
+struct PlanPlayer: View {
+    let project: Project, key: String
+    @State private var player = AVPlayer()
+    @State private var working = true
+    var body: some View {
+        PlayerSurface(player: player).background(Color.black).overlay { if working { ProgressView().tint(.white) } }
+            .task(id: key) {
+                working = true; player.pause(); try? await Task.sleep(nanoseconds: 250_000_000); if Task.isCancelled { return }
+                guard let b = try? await Builder.build(project), !Task.isCancelled else { return }
+                let i = AVPlayerItem(asset: b.composition); i.audioMix = b.mix; i.videoComposition = b.video(project, width: 486, fps: 30)
+                try? AVAudioSession.sharedInstance().setCategory(.playback); player.replaceCurrentItem(with: i); player.play(); working = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { n in if n.object as? AVPlayerItem === player.currentItem { player.seek(to: .zero); player.play() } }
+            .onDisappear { player.pause(); player.replaceCurrentItem(with: nil) }
+    }
+}
+private struct PlayerSurface: UIViewRepresentable {
+    let player: AVPlayer
+    final class V: UIView { override static var layerClass: AnyClass { AVPlayerLayer.self } }
+    func makeUIView(context: Context) -> V { let v = V(); let l = v.layer as! AVPlayerLayer; l.player = player; l.videoGravity = .resizeAspect; return v }
+    func updateUIView(_ v: V, context: Context) {}
 }

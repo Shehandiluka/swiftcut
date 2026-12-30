@@ -70,7 +70,7 @@ enum BeatSync {
         var a = song; a.start = 0; a.sourceStart = start; a.duration = min(max(0.2, a.total - start), p.mainEnd); a.fadeOut = min(1, a.duration / 5); mark(&a, map); p.audios = [a]
         return p
     }
-    static func mark(_ a: inout AudioItem, _ m: BeatMap) { a.beats = m.beats.map(\.t); a.strong = m.beats.filter(\.downbeat).map(\.t); a.bpm = m.tempo.bpm; a.sure = m.tempo.confidence }
+    static func mark(_ a: inout AudioItem, _ m: BeatMap) { a.beats = m.beats.map(\.t); a.strong = m.beats.filter(\.downbeat).map(\.t); a.bpm = m.tempo.bpm; a.sure = m.tempo.confidence; a.drop = drop(m).map { m.beats[$0].t } }
 
     // MARK: putting it right by hand
     /// An even grid from a pace and one known beat.

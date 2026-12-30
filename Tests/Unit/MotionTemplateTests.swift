@@ -63,4 +63,20 @@ final class MotionTemplateTests: XCTestCase {
         let t = MotionTemplates.all[1], p = try await t.project(with: media, id: id), from = Date(), u = try await Exporter.run(p, quality: .hd, fps: 30) { _ in }
         let length = try await AVURLAsset(url: u).load(.duration).seconds; XCTAssertEqual(length, t.length, accuracy: 0.2); print("MOTION export \(String(format: "%.1f", Date().timeIntervalSince(from))) s for \(String(format: "%.1f", length)) s")
     }
+    /// A song in, a template for that song out: every cut on one of its beats, and something big where it opens up.
+    func testTemplateFromASong() async throws {
+        XCTAssertTrue(Set(MotionTemplates.phrases.map(\.part)).isSuperset(of: [.opening, .drop, .middle, .ending]))
+        for id in ["drop-phonk", "drop-baila", "beat", "calm", "baila"] {
+            let m = try await BeatMap.of(XCTUnwrap(Music.url(id))), g = SongTemplate.grid(m)
+            for seed in 1...4 { for s in [15.0, 30] {
+                guard let o = SongTemplate.make(m, seconds: s, seed: seed) else { XCTAssertLessThan(g.count, 17, id); continue }
+                XCTAssertTrue(o.template.slots.allSatisfy { $0.move?.isSane == true }); XCTAssertNoThrow(try TemplateStore.check(o.template)); XCTAssertLessThanOrEqual(o.from + o.template.length, m.source.duration + 0.1, id)
+                var at = o.from
+                for x in o.template.slots { at += x.length; if x.length > 0.3 { XCTAssertLessThan(g.map { abs($0 - at) }.min()!, 0.3, "\(id) cut off the beat") } }
+            } }
+            print("DROP song \(id) bpm \(m.tempo.bpm) slots \(SongTemplate.make(m, seconds: 20, seed: 1)?.template.slots.count ?? 0) from \(SongTemplate.make(m, seconds: 20, seed: 1)?.from ?? -1)")
+        }
+        let m = try await BeatMap.of(XCTUnwrap(Music.url("drop-phonk"))), a = SongTemplate.make(m, seconds: 20, seed: 1), b = SongTemplate.make(m, seconds: 20, seed: 2), c = SongTemplate.make(m, seconds: 20, seed: 1)
+        XCTAssertNotEqual(a?.template.slots, b?.template.slots); XCTAssertEqual(a?.template.slots, c?.template.slots)
+    }
 }

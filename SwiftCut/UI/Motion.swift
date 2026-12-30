@@ -112,16 +112,16 @@ struct LoopFilm: View {
             .overlay(alignment: .bottomTrailing) { if sound { Button { quiet.toggle() } label: { Image(systemName: quiet ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.system(size: 14)).foregroundStyle(.white).frame(width: 36, height: 36).background(.black.opacity(0.45), in: Circle()).frame(width: 52, height: 52) }.accessibilityLabel(quiet ? L("සද්දය දාන්න", "Turn sound on") : L("සද්දය නවත්තන්න", "Turn sound off")) } }
     }
 }
-private struct LoopLayer: UIViewRepresentable {
+struct LoopLayer: UIViewRepresentable {
     let url: URL, muted: Bool
     final class V: UIView {
         override static var layerClass: AnyClass { AVPlayerLayer.self }
         private let player = AVQueuePlayer(); private var loop: AVPlayerLooper?; private var now: URL?
         func show(_ u: URL, muted: Bool) {
+            if !muted, player.isMuted || now == nil { try? AVAudioSession.sharedInstance().setCategory(.playback) }
             player.isMuted = muted
             if now != u {
                 now = u; loop = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: u)); let l = layer as! AVPlayerLayer; l.player = player; l.videoGravity = .resizeAspectFill
-                if !muted { try? AVAudioSession.sharedInstance().setCategory(.playback) }
                 player.play()
             }
         }

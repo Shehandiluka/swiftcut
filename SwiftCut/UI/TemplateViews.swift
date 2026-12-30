@@ -36,6 +36,7 @@ struct TemplatesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
                     Title("Templates"); Spacer()
+                    Button { r.cover = .feed } label: { Image(systemName: "play.square.stack").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44) }.accessibilityLabel(L("Feed එක බලන්න", "Watch the feed")).accessibilityIdentifier("feed")
                     if gallery.open { Button { asking = true } label: { Image(systemName: "number").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44) }.accessibilityLabel(L("Template code එකක් දාන්න", "Enter a template code")) }
                     Button { learn = true } label: { Label("From a video", systemImage: "waveform.badge.magnifyingglass").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink).padding(.horizontal, 13).frame(height: 34).background(.white, in: Capsule()) }.buttonStyle(Press())
                 }.padding(.horizontal, 18).frame(height: 50)

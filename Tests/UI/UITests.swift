@@ -95,4 +95,12 @@ final class UITests: XCTestCase {
         app.textFields["vlogAsk"].tap(); app.textFields["vlogAsk"].typeText("remove clip 2\n"); sleep(5); shot("69-vlog-changed"); XCTAssertTrue(app.buttons["vlogUndo"].exists)
         app.buttons["vlogEdit"].tap(); XCTAssertTrue(app.buttons["Export"].waitForExistence(timeout: 30)); sleep(10); shot("69b-vlog-editor"); if light() <= 90 { app.buttons["frameOn"].tap(); sleep(4); shot("69c-one-frame-on"); app.buttons["play"].firstMatch.tap(); sleep(6); shot("69d-playing"); XCTFail("the editor doesn't show the vlog") }
     }
+    /// The feed, a motion template's own page, and a template made from a song.
+    func testMotion() {
+        start("-song", "-sinhala"); app.tabBars.buttons["Templates"].tap(); sleep(3); shot("70-motion-templates")
+        app.buttons["feed"].tap(); XCTAssertTrue(app.buttons["feedClose"].waitForExistence(timeout: 10)); sleep(4); shot("71-feed"); app.swipeUp(); sleep(4); shot("72-feed-next")
+        app.buttons["feedUse"].firstMatch.tap(); XCTAssertTrue(app.buttons["useTemplate"].waitForExistence(timeout: 15)); sleep(3); shot("73-motion-template"); app.terminate()
+        start("-song", "-sinhala"); app.buttons["සින්දුවෙන්"].firstMatch.tap(); XCTAssertTrue(app.buttons["beatShuffle"].waitForExistence(timeout: 120)); sleep(12); shot("74-song-template")
+        app.buttons["beatMake"].tap(); XCTAssertTrue(app.buttons["export"].waitForExistence(timeout: 60)); sleep(8); shot("75-song-editor")
+    }
 }

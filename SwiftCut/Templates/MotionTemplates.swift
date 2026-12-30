@@ -3,8 +3,10 @@ import Foundation
 /// Templates where every photo performs. They are written in beats in Tools/motion/templates.py and kept in motion.json.
 /// All of their songs hold back for two bars and then drop, so the ninth beat is where everything begins.
 enum MotionTemplates {
+    struct Shot: Decodable { var beats: Double, stage: Move.Stage, enter: Move.Swing, leave: Move.Swing, hold: Move.Hold, hits: [Move.Hit], power: Double, count: Int? }
+    enum Part { case opening, drop, middle, ending }
+    struct Phrase { var part: Part; var shots: [Shot] }
     private struct Line: Decodable {
-        struct Shot: Decodable { var beats: Double, stage: Move.Stage, enter: Move.Swing, leave: Move.Swing, hold: Move.Hold, hits: [Move.Hit], power: Double, count: Int? }
         var id: UUID, key: String, si: String, en: String, song: String, look: Look, tint: String, group: String, one: Bool, shots: [Shot]
     }
     static let dropBeat = 8.0
@@ -12,6 +14,16 @@ enum MotionTemplates {
         guard let u = Bundle.main.url(forResource: "motion", withExtension: "json"), let d = try? Data(contentsOf: u) else { return [] }
         return (try? JSONDecoder().decode([Line].self, from: d)) ?? []
     }()
+    /// Every eight beats that stand on their own, for making new templates out of.
+    static let phrases: [Phrase] = lines.flatMap { l -> [Phrase] in
+        var out: [Phrase] = [], now: [Shot] = [], sum = 0.0, start = 0.0; let whole = l.shots.reduce(0.0) { $0 + $1.beats }
+        for s in l.shots {
+            now.append(s); sum += s.beats; guard sum.truncatingRemainder(dividingBy: 8) == 0 || sum == whole else { continue }
+            if sum - start == 8 { out.append(Phrase(part: start == 0 ? .opening : sum == whole ? .ending : start == 8 ? .drop : .middle, shots: now)) }
+            now = []; start = sum
+        }
+        return out
+    }
     static let all: [Template] = lines.map { l in
         let bpm = Music.all.first { $0.id == l.song }?.bpm ?? 120, beat = 60 / bpm
         var t = Template(name: L(l.si, l.en), slots: l.shots.map { s in

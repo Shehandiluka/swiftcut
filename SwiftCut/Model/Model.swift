@@ -303,6 +303,7 @@ struct AudioItem: Codable, Equatable, Identifiable {
     var strong: [Double]?         // the first beat of each bar, in source seconds
     var bpm: Double?
     var sure: Double?             // how sure the analysis is, 0...1
+    var drop: Double?             // where the song opens up, in source seconds
     /// Projects from before roles existed marked a voice-over by its name.
     var isVoice: Bool { role.map { $0 == .voice } ?? (name == Voice.name) }
     var end: Double { start + duration }

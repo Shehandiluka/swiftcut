@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 /// Where the app is and what is open over it.
 @MainActor final class Router: ObservableObject {
     enum Tab: Hashable { case home, templates, create, projects, profile }
-    enum Cover: Identifiable { case template(Template), ad, camera, beats, vlog(UUID?), studio, premium, creator(String); var id: String { switch self { case .vlog(let i): return "vlog" + (i?.uuidString ?? ""); case .template(let t): return "t" + t.id.uuidString; case .ad: return "ad"; case .camera: return "camera"; case .beats: return "beats"; case .studio: return "studio"; case .premium: return "premium"; case .creator(let h): return "@" + h } } }
+    enum Cover: Identifiable { case template(Template), ad, camera, beats, feed, vlog(UUID?), studio, premium, creator(String); var id: String { switch self { case .vlog(let i): return "vlog" + (i?.uuidString ?? ""); case .template(let t): return "t" + t.id.uuidString; case .ad: return "ad"; case .camera: return "camera"; case .beats: return "beats"; case .studio: return "studio"; case .premium: return "premium"; case .creator(let h): return "@" + h } } }
     struct Opening: Identifiable { var project: Project; var intent = Intent.none; var id: UUID { project.id } }
     @Published var tab = Tab.home
     @Published var open: Opening?
@@ -48,7 +48,7 @@ import UniformTypeIdentifiers
         }
         do { var t = u.isFileURL ? try TemplateStore.read(u) : try TemplateLink.read(u); t.id = UUID(); received = t } catch let e as TemplateStore.Failure { problem = e.localizedDescription } catch { problem = L("මේ template file එක කියවන්න බැහැ.", "This template file can't be read.") }
     }
-    func carry(_ u: URL, name: String) { carried = Song(url: u, name: name, origin: .imported); cover = nil; tab = .templates }
+    func carry(_ u: URL, name: String) { carried = Song(url: u, name: name, origin: .imported); tab = .templates; cover = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.cover = .beats } }
     /// The rhythm of a finished video, as a template that keeps its song on this phone.
     func learn(_ u: URL) async {
         busy = L("වීඩියෝ එකේ cuts සහ beats හොයනවා…", "Finding its cuts and beats…"); defer { busy = nil }
@@ -91,6 +91,7 @@ struct Shell: View {
                 case .template(let t): TemplateDetail(t: t)
                 case .ad: AdView { r.launch($0) }
                 case .camera: CameraView { takes in Task { await r.film(takes) } }
+                case .feed: FeedView()
                 case .beats: BeatFlow()
                 case .vlog(let i): VlogView(open: i)
                 case .studio: StudioView()
@@ -108,7 +109,7 @@ struct Shell: View {
         .onChange(of: phase) { _, p in if p == .active { r.reload(); Sync.shared.run(); Studio.shared.follow() } else if p == .background { Studio.shared.stopFollowing() } }
         .onOpenURL { r.arrive($0) }
         .confirmationDialog(L("මේ වීඩියෝ එකෙන් මොකද කරන්නේ?", "What should this video be used for?"), isPresented: Binding(get: { r.sent != nil }, set: { if !$0 { r.sent = nil } }), titleVisibility: .visible, presenting: r.sent) { u in
-            Button(L("සින්දුව ගන්න (ඊළඟට template එකක් තෝරන්න)", "Use its song (then pick a template)")) { r.carry(u, name: L("වීඩියෝ එකේ සින්දුව", "The video's song")) }
+            Button(L("සින්දුවට auto template එකක් හදන්න", "Make a template for its song")) { r.carry(u, name: L("වීඩියෝ එකේ සින්දුව", "The video's song")) }
             Button(L("මේ වගේම එකක් හදන්න", "Make one like it")) { Task { await r.learn(u) } }
             Button(L("මේක edit කරන්න", "Edit it")) { Task { await r.film([u]) } }
         } message: { _ in Text(L("ඔයාගේ, නැත්නම් අවසර තියෙන දේවල් විතරක් post කරන්න.", "Only post what is yours or what you may use.")) }
