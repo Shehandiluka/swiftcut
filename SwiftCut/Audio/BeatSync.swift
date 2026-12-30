@@ -88,14 +88,14 @@ enum BeatSync {
     static func with(_ m: BeatMap, times: [Double], bpm: Double) -> BeatMap {
         var o = m; let near = m.beats
         let first = near.first(where: \.downbeat)?.t ?? times.first ?? 0, one = times.indices.min { abs(times[$0] - first) < abs(times[$1] - first) } ?? 0
-        o.beats = times.enumerated().map { i, t in .init(t: t, strength: near.min { abs($0.t - t) < abs($1.t - t) }?.strength ?? 0.5, downbeat: (i - one) % 4 == 0) }
+        o.beats = times.enumerated().map { i, t -> BeatMap.Beat in let k = near.min { abs($0.t - t) < abs($1.t - t) }; return BeatMap.Beat(t: t, strength: k?.strength ?? 0.5, downbeat: (i - one) % 4 == 0, loud: k?.loud) }
         o.tempo = .init(bpm: bpm, confidence: 1, alternatives: m.tempo.alternatives); return o
     }
     static func doubled(_ m: BeatMap) -> BeatMap { let t = m.beats.map(\.t); return with(m, times: zip(t, t.dropFirst()).flatMap { [$0, ($0 + $1) / 2] } + (t.last.map { [$0] } ?? []), bpm: m.tempo.bpm * 2) }
     static func halved(_ m: BeatMap) -> BeatMap {
         let one = m.beats.firstIndex(where: \.downbeat) ?? 0; return with(m, times: m.beats.enumerated().filter { ($0.offset - one) % 2 == 0 }.map(\.element.t), bpm: m.tempo.bpm / 2)
     }
-    static func shifted(_ m: BeatMap, by d: Double) -> BeatMap { var o = m; o.beats = m.beats.map { .init(t: $0.t + d, strength: $0.strength, downbeat: $0.downbeat) }.filter { $0.t >= 0 }; return o }
+    static func shifted(_ m: BeatMap, by d: Double) -> BeatMap { var o = m; o.beats = m.beats.map { var b = $0; b.t += d; return b }.filter { $0.t >= 0 }; return o }
 }
 
 extension Clip {
