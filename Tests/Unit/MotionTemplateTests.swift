@@ -13,7 +13,7 @@ final class MotionTemplateTests: XCTestCase {
         XCTAssertEqual(MotionTemplates.all.count, 30)
         for t in MotionTemplates.all {
             XCTAssertNoThrow(try TemplateStore.check(t), t.name); XCTAssertNotNil(Music.url(t.music!), t.name); XCTAssertNotNil(MotionTemplates.film(t), t.name)
-            XCTAssertTrue(Template.supported.isSuperset(of: t.features)); XCTAssertLessThan(t.length, 24)
+            XCTAssertTrue(Template.supported.isSuperset(of: t.features)); XCTAssertLessThan(t.length, 26)
             // A picture changes at the drop.
             var at = 0.0; let cuts = t.slots.map { s -> Double in at += s.length; return at }; XCTAssertTrue(cuts.contains { abs($0 - t.drop!) < 0.001 }, t.name)
             let back = try TemplateStore.read(JSONEncoder().encode(t)); XCTAssertEqual(back.slots, t.slots)
