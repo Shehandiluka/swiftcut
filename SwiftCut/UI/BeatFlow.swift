@@ -166,15 +166,17 @@ struct PlanPlayer: View {
     let project: Project, key: String
     @State private var player = AVPlayer()
     @State private var working = true
+    @State private var held = false
     var body: some View {
-        PlayerSurface(player: player).background(Color.black).overlay { if working { ProgressView().tint(.white) } }
+        PlayerSurface(player: player).background(Color.black).overlay { if working { ProgressView().tint(.white) } else if held { Image(systemName: "play.fill").font(.system(size: 34)).foregroundStyle(.white).shadow(radius: 8) } }
+            .contentShape(Rectangle()).onTapGesture { guard !working else { return }; held.toggle(); if held { player.pause() } else { player.play() } }.accessibilityElement(children: .ignore).accessibilityLabel(L("Preview එක", "Preview")).accessibilityAddTraits(.isButton).accessibilityIdentifier("planPreview")
             .task(id: key) {
-                working = true; player.pause(); try? await Task.sleep(nanoseconds: 250_000_000); if Task.isCancelled { return }
+                working = true; held = false; player.pause(); try? await Task.sleep(nanoseconds: 250_000_000); if Task.isCancelled { return }
                 guard let b = try? await Builder.build(project), !Task.isCancelled else { return }
                 let i = AVPlayerItem(asset: b.composition); i.audioMix = b.mix; i.videoComposition = b.video(project, width: 486, fps: 30)
                 try? AVAudioSession.sharedInstance().setCategory(.playback); player.replaceCurrentItem(with: i); player.play(); working = false
             }
-            .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { n in if n.object as? AVPlayerItem === player.currentItem { player.seek(to: .zero); player.play() } }
+            .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { n in if n.object as? AVPlayerItem === player.currentItem { player.seek(to: .zero); if !held { player.play() } } }
             .onDisappear { player.pause(); player.replaceCurrentItem(with: nil) }
     }
 }

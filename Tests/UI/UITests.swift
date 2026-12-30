@@ -104,6 +104,7 @@ final class UITests: XCTestCase {
     func testSongTemplate() {
         start("-song", "-sinhala"); app.buttons["සින්දුවෙන්"].firstMatch.tap(); XCTAssertTrue(app.buttons["beatShuffle"].waitForExistence(timeout: 180)); sleep(12); shot("74-song-template")
         app.buttons["fit-0"].tap(); sleep(12); shot("76-song-fit")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap(); sleep(3)       // stands still, so a simulator without a graphics chip can answer
         app.buttons["beatMake"].tap(); XCTAssertTrue(app.buttons["export"].waitForExistence(timeout: 60)); sleep(8); shot("75-song-editor")
     }
 }
