@@ -46,7 +46,7 @@ struct BeatFlow: View {
     var body: some View {
         VStack(spacing: 0) {
             PageBar(title: L("සින්දුවෙන් template", "Song to template")) { EmptyView() }
-            ScrollView {
+            ScrollViewReader { page in ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     part(1, L("ෆොටෝ හෝ වීඩියෝ", "Photos or videos")) {
                         if !media.isEmpty { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 6) { ForEach(media, id: \.file) { Thumb(id: id, m: $0) } } } }
@@ -76,10 +76,10 @@ struct BeatFlow: View {
                         }
                         Strip([.none, .vivid, .golden, .film, .teal, .dreamy, .mono], now: look, name: \.name) { look = $0 }.padding(.horizontal, -18)
                         Strip(Aspect.allCases, now: aspect, name: \.rawValue) { aspect = $0 }.padding(.horizontal, -18)
-                    } }
+                    }.id("template") }
                     if let p = plan { Text(L("ෆොටෝ \(media.count), තත්පර \(Int(p.mainEnd.rounded()))ක වීඩියෝ එකක්. ඊළඟට editor එකේ ඕන දෙයක් වෙනස් කරන්න පුළුවන්.", "\(media.count) pictures, \(Int(p.mainEnd.rounded())) seconds. You can change anything in the editor next.")).font(.system(size: 13)).foregroundStyle(Theme.quiet) }
                 }.padding(18)
-            }
+            }.onChange(of: like?.id) { _, _ in withAnimation { page.scrollTo("template", anchor: .top) } } }
             Button(L("වීඩියෝ එක හදන්න", "Make the video")) { make() }.buttonStyle(BigButton()).disabled(!ready).opacity(ready ? 1 : 0.4).padding(.horizontal, 18).padding(.bottom, 12).accessibilityIdentifier("beatMake")
         }.background(Theme.base.ignoresSafeArea()).foregroundStyle(Theme.text)
         .overlay { if let busy { Busy(text: busy) } }.errorAlert($problem)
@@ -107,7 +107,7 @@ struct BeatFlow: View {
         let on = like?.id == t?.id
         return Button { Haptic.select(); like = t } label: {
             VStack(spacing: 6) {
-                Group { if let t { TemplateMotion(t: t) } else { Theme.raised.overlay { Image(systemName: "wand.and.stars").font(.system(size: 24, weight: .medium)) } } }
+                Group { if let t { FilmStill(t: t) } else { Theme.raised.overlay { Image(systemName: "wand.and.stars").font(.system(size: 24, weight: .medium)) } } }
                     .frame(width: 82, height: 146).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(on ? Color.white : .clear, lineWidth: 3) }
                 Text(t?.name ?? L("අලුත් එකක්", "A new one")).font(.system(size: 12, weight: on ? .semibold : .regular)).lineLimit(1).frame(width: 82)
             }
@@ -117,6 +117,10 @@ struct BeatFlow: View {
     private struct Thumb: View { let id: UUID, m: Media; @State private var img: UIImage?
         var body: some View { Theme.raised.overlay { if let img { Image(uiImage: img).resizable().scaledToFill() } }.frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)).task { img = await Thumbs.shared.image(Store.url(id, m.file), kind: m.kind, at: 0.2) } }
     }
+}
+/// One picture out of a template's film. A row of films playing at once is too much for a page that is already playing one.
+private struct FilmStill: View { let t: Template; @State private var img: UIImage?
+    var body: some View { Theme.raised.overlay { if let img { Image(uiImage: img).resizable().scaledToFill() } }.task { if let u = MotionTemplates.film(t) { img = await Thumbs.shared.image(u, kind: .video, at: (t.drop ?? 4) + 1.2) } } }
 }
 /// The whole song, with the part the video uses. Drag the frame to another part.
 struct SongPart: View {
