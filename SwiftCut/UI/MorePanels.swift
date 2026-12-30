@@ -168,8 +168,14 @@ struct MotionPanel: View {
     /// On every beat of the music that falls inside the clip, or in its middle when there is no music.
     private func toggle(_ k: Move.Kick) {
         guard let c = e.clip, let at = e.project.layout.first(where: { $0.clip.id == c.id }) else { return }
-        let song = e.project.audios.first { !$0.isVoice && !$0.beats.isEmpty }, beats = song.map { a in a.beats.map { $0 - a.sourceStart + a.start - at.start }.filter { $0 > -0.03 && $0 < c.duration - 0.12 } } ?? []
-        set { m in if m.hits.contains(where: { $0.kind == k }) { m.hits.removeAll { $0.kind == k } } else { m.hits += (beats.isEmpty ? [c.duration / 2] : beats.prefix(12).map { max(0, $0) }).map { Move.Hit(t: $0, kind: k) } } }
+        var times: [Double] = []
+        if let a = e.project.audios.first(where: { !$0.isVoice && !$0.beats.isEmpty }) {
+            let shift: Double = a.start - a.sourceStart - at.start, end: Double = c.duration - 0.12
+            for b in a.beats { let t = b + shift; if t > -0.03, t < end { times.append(max(0, t)) } }
+        }
+        if times.isEmpty { times = [c.duration / 2] }
+        let new = times.prefix(12).map { Move.Hit(t: $0, kind: k) }
+        set { m in if m.hits.contains(where: { $0.kind == k }) { m.hits.removeAll { $0.kind == k } } else { m.hits.append(contentsOf: new) } }
     }
 }
 extension Move.Stage { var name: String { switch self { case .full: return "Full screen"; case .card: return "3D print"; case .depth: return "3D photo"; case .cube: return "Cube"; case .ring: return "Carousel"; case .wall: return "Photo wall"; case .tunnel: return "Tunnel"; case .pile: return "Photo pile"; case .slats: return "Strips"; case .trio: return "Three parts" } } }

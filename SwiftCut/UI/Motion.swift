@@ -90,7 +90,7 @@ struct TemplateMotion: View {
     var large = false
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View { if let u = MotionTemplates.film(t), !calm { LoopFilm(url: u, sound: large) } else { drawn } }
-    private var drawn: some View {
+    @ViewBuilder private var drawn: some View {
         let full = t.aspect.size, w: CGFloat = large ? 270 : 162, s = CGSize(width: w, height: (w * full.height / full.width).rounded())
         Loop10(key: "tp-\(t.id)-\(large)", count: min(large ? 80 : 50, max(8, Int(t.length * 10))), size: s, maker: large ? .front : .shared) { i in TemplateMotion.scene(t).render(at: Double(i) / 10 + 0.02, size: s) { _ in nil } }
     }
