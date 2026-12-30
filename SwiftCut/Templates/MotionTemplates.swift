@@ -56,14 +56,14 @@ extension BeatSync {
         return best.i < 0 ? nil : best.i
     }
     /// Moves a motion template onto another song: its beats become the song's, and its drop falls on the song's drop.
-    static func follow(_ p: Project, _ t: Template, _ map: BeatMap) -> (project: Project, from: Double)? {
+    static func follow(_ p: Project, _ t: Template, _ map: BeatMap, floor: Double = 0) -> (project: Project, from: Double)? {
         guard let bpm = t.bpm, bpm > 30, t.slots.contains(where: { $0.move != nil || $0.clip?.move != nil }), map.isSure, map.tempo.bpm > 20 else { return nil }
         // A song counted at half or double pace is danced to at the pace the template was made for.
         var beat = 60 / map.tempo.bpm; let own = 60 / bpm
         while beat > own * 1.45 { beat /= 2 }; while beat < own / 1.45 { beat *= 2 }
         let lead = t.drop ?? 0, before = Int((lead / own).rounded()), first = map.beats.first(where: \.downbeat)?.t ?? 0
         var from = first
-        if let d = drop(map) { from = map.beats[d].t - Double(before) * beat; while from < 0 { from += beat * 4 } }
+        if let d = drop(map) { from = map.beats[d].t - Double(before) * beat; while from < floor - 0.05 { from += beat * 4 } }
         var at = 0.0; let marks = p.clips.map { c -> Double in at += c.duration / own * beat; return at }
         return (fit(p, marks: marks), from)
     }

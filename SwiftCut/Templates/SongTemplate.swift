@@ -7,7 +7,7 @@ enum SongTemplate {
     private struct Dice { var s: UInt64; mutating func pick(_ n: Int) -> Int { s = s &* 6364136223846793005 &+ 1442695040888963407; return n > 0 ? Int((s >> 33) % UInt64(n)) : 0 } }
 
     /// The song's own beats, at a pace that is good to watch: every other one of a very fast count, halves of a very slow one.
-    static func grid(_ m: BeatMap) -> [Double] {
+    static func grid(_ m: BeatMap, floor: Double = 0) -> [Double] {
         var g = m.beats.map(\.t); guard g.count > 8 else { return g }
         func pace(_ x: [Double]) -> Double { (x[x.count - 1] - x[0]) / Double(x.count - 1) }
         while g.count > 16, pace(g) < 0.36 {
@@ -16,12 +16,12 @@ enum SongTemplate {
         }
         while pace(g) > 0.85 { g = zip(g, g.dropFirst()).flatMap { [$0, ($0 + $1) / 2] } + [g[g.count - 1]] }
         // The first beats of a quiet opening are easily missed: the count goes on back to the start.
-        let p = pace(Array(g.prefix(17))); while g[0] - p > -0.08 { g.insert(max(0, g[0] - p), at: 0) }
+        let p = pace(Array(g.prefix(17))); while g[0] - p > floor - 0.08 { g.insert(max(floor, g[0] - p), at: 0) }
         return g
     }
-    static func make(_ m: BeatMap, seconds: Double, seed: Int, look given: Look = .none, aspect: Aspect = .tall, name: String = "", mood: Bool = false, photos: Int = 9) -> Made? {
+    static func make(_ m: BeatMap, seconds: Double, seed: Int, look given: Look = .none, aspect: Aspect = .tall, name: String = "", mood: Bool = false, photos: Int = 9, floor: Double = 0) -> Made? {
         var look = given
-        let g = grid(m), bank = MotionTemplates.phrases; guard g.count >= 17, !bank.isEmpty else { return nil }
+        let g = grid(m, floor: floor), bank = MotionTemplates.phrases; guard g.count >= 17, !bank.isEmpty else { return nil }
         let beat = (g[g.count - 1] - g[0]) / Double(g.count - 1)
         func near(_ t: Double) -> Int { g.indices.min { abs(g[$0] - t) < abs(g[$1] - t) } ?? 0 }
         func time(_ x: Double) -> Double { let i = min(g.count - 2, max(0, Int(x))); return g[i] + (g[i + 1] - g[i]) * (x - Double(i)) }
@@ -91,8 +91,8 @@ enum SongTemplate {
         if free.contains(b[0].stage) { if a[l].leave == .none, a[l].stage != .wall { a[l].leave = b[0].enter == .none ? .zoom : b[0].enter }; b[0].enter = a[l].leave == .none ? .none : a[l].leave } else { a[l].leave = .none }
     }
     /// Pictures and a song in; a finished project out.
-    static func project(_ media: [Media], song: AudioItem, map: BeatMap, seconds: Double, seed: Int, look: Look, aspect: Aspect, id: UUID, mood: Bool = false, words: String = "") -> Project? {
-        guard !media.isEmpty, let m = make(map, seconds: seconds, seed: seed, look: look, aspect: aspect, name: song.name, mood: mood, photos: media.count) else { return nil }
+    static func project(_ media: [Media], song: AudioItem, map: BeatMap, seconds: Double, seed: Int, look: Look, aspect: Aspect, id: UUID, mood: Bool = false, words: String = "", floor: Double = 0) -> Project? {
+        guard !media.isEmpty, let m = make(map.starting(at: floor), seconds: seconds, seed: seed, look: look, aspect: aspect, name: song.name, mood: mood, photos: media.count, floor: floor) else { return nil }
         var p = Project(name: song.name); p.id = id; p.aspect = aspect
         p.clips = m.template.slots.enumerated().map { Template.fit(media[$0.offset % media.count], $0.element, round: $0.offset / media.count) }
         var a = song; a.start = 0; a.sourceStart = m.from; a.duration = min(max(0.2, a.total - m.from), p.mainEnd); a.fadeOut = min(1, a.duration / 5); BeatSync.mark(&a, map); p.audios = [a]

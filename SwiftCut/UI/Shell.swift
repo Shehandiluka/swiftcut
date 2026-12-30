@@ -16,6 +16,8 @@ import UniformTypeIdentifiers
     @Published var cover: Cover?
     /// A song brought along from somewhere, waiting for a template.
     @Published var carried: Song?
+    /// The template to put on the carried song, for the page that asks for both.
+    var like: Template?
     /// A video another app sent here: what it is for is asked first.
     @Published var sent: URL?
     /// Waits until the screen before it has really gone.
