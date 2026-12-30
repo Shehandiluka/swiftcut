@@ -6,9 +6,9 @@ struct Move: Codable, Equatable {
     enum Stage: String, Codable, CaseIterable { case full, card, depth, cube, ring, wall, tunnel, pile, slats, trio }
     enum Swing: String, Codable, CaseIterable { case none, left, right, up, down, zoom, pull, spin, unspin, twist, diag, flip, tumble, pop }
     enum Hold: String, Codable, CaseIterable { case none, push, ease, driftl, driftr, rise, orbit, tilt, hand }
-    enum Kick: String, Codable, CaseIterable { case pulse, shake, swingl, swingr, kickl, kickr, flash, rgb, glow, blink, mono, drop, turn }
+    enum Kick: String, Codable, CaseIterable { case pulse, shake, swingl, swingr, kickl, kickr, flash, rgb, glow, blink, mono, drop, turn, bloom, strike, flicker, fadein, fadeout, red, amber, cold, flip, dust, thud }
     /// Something that happens `t` seconds after the clip begins.
-    struct Hit: Codable, Equatable { var t: Double; var kind: Kick; var power = 1.0 }
+    struct Hit: Codable, Equatable { var t: Double; var kind: Kick; var power = 1.0; var length: Double? }
     var stage = Stage.full
     var enter = Swing.none
     var leave = Swing.none
@@ -18,8 +18,8 @@ struct Move: Codable, Equatable {
     var count: Int?
 
     /// The same dance in another length of time.
-    func scaled(_ k: Double) -> Move { var m = self; for i in m.hits.indices { m.hits[i].t *= k }; return m }
-    var isSane: Bool { hits.count <= 64 && power.isFinite && (0...3).contains(power) && (count ?? 1) > 0 && (count ?? 1) <= 24 && hits.allSatisfy { $0.t.isFinite && (0...7200).contains($0.t) && $0.power.isFinite && (0...3).contains($0.power) } }
+    func scaled(_ k: Double) -> Move { var m = self; for i in m.hits.indices { m.hits[i].t *= k; m.hits[i].length = m.hits[i].length.map { $0 * k } }; return m }
+    var isSane: Bool { hits.count <= 64 && power.isFinite && (0...3).contains(power) && (count ?? 1) > 0 && (count ?? 1) <= 24 && hits.allSatisfy { $0.t.isFinite && (0...7200).contains($0.t) && $0.power.isFinite && (0...3).contains($0.power) && ($0.length ?? 1).isFinite && (0...7200).contains($0.length ?? 1) } }
     /// What a template must be able to do, for `Template.features`.
     var needs: [String] { ["stage." + stage.rawValue] + [enter, leave].map { "swing." + $0.rawValue } + ["hold." + hold.rawValue] + hits.map { "kick." + $0.kind.rawValue } }
     static let known: [String] = Stage.allCases.map { "stage." + $0.rawValue } + Swing.allCases.map { "swing." + $0.rawValue } + Hold.allCases.map { "hold." + $0.rawValue } + Kick.allCases.map { "kick." + $0.rawValue }

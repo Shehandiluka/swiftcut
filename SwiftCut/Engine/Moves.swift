@@ -75,13 +75,28 @@ enum Moves {
         }
         return p
     }
-    struct Glow { var light = 0.0, rgb = 0.0, glow = 0.0, dark = 0.0, mono = 0.0 }
+    struct Glow { var light = 0.0, rgb = 0.0, glow = 0.0, dark = 0.0, mono = 0.0, bloom = 0.0, wash = 0.0, red = 0.0, amber = 0.0, cold = 0.0, level = 1.0, dust = 0.0; var flip = false }
     static func kicks(_ l: [Move.Hit], _ t: Double) -> (Spot, Glow) {
         var p = Spot(), g = Glow()
         for h in l {
-            let d = t - h.t; if d < -0.0005 { continue }
-            let w = h.power
+            let d = t - h.t, w = h.power, n = max(0.01, h.length ?? 0.2)
+            if h.kind == .bloom, d > -0.13, d < 1 {                 // swells into the beat and falls away after it
+                let up = 1 + d / 0.13, e = d < 0 ? up * up : exp(-d * 8.5); g.bloom = max(g.bloom, e * w); p.s *= 1 + 0.05 * e * w
+            }
+            if h.kind == .fadein { g.level *= d < 0 ? 0 : soft(d / n) }
+            if d < -0.0005 { continue }
+            let on = d < n
             switch h.kind {
+            case .bloom, .fadein: break
+            case .strike: if on { g.wash = max(g.wash, w * (1 - d / n).squareRoot()) }
+            case .flicker: if on { g.level *= 0.18 + 0.82 * dice(Int(d * 13), h.t) }
+            case .fadeout: g.level *= 1 - soft(d / n)
+            case .red: if on { g.red = max(g.red, w) }
+            case .amber: if on { g.amber = max(g.amber, w) }
+            case .cold: if on { g.cold = max(g.cold, w) }
+            case .flip: if on { g.flip = true }
+            case .dust: if on { g.dust = w }
+            case .thud: if on { let e = exp(-d * 11) + (d > 0.2 ? 0.7 * exp(-abs(d - 0.24) * 14) : 0); p.s *= 1 + 0.07 * e * w; g.level *= 1 - 0.25 * (1 - min(1, e)) * w }
             case .pulse: p.s *= 1 + 0.13 * exp(-d * 8.5) * w
             case .shake: let q = exp(-d * 7) * w; p.x += 0.035 * q * sin(d * 88); p.y += 0.045 * q * cos(d * 71 + 1); p.rz += 2.6 * q * sin(d * 63 + 2); p.s *= 1 + 0.05 * q
             case .swingl, .swingr: let q = exp(-d * 5.5) * w; p.rz += (h.kind == .swingl ? 9 : -9) * q * cos(d * 13); p.s *= 1 + 0.12 * q
@@ -90,7 +105,7 @@ enum Moves {
             case .rgb: g.rgb += 0.035 * exp(-d * 9) * w
             case .glow: g.glow += 0.9 * exp(-d * 4.5) * w
             case .blink: if d < 0.21, Int(d * 24) % 2 == 0 { g.dark = max(g.dark, w) }
-            case .mono: if d < 0.2 { g.mono = max(g.mono, w) }
+            case .mono: if on { g.mono = max(g.mono, w) }
             case .drop, .turn: break
             }
         }
@@ -237,6 +252,13 @@ enum Moves {
                 plates.append(p)
             }
         }
+        if g.dust > 0 {
+            for i in 0..<18 {
+                let q0 = t * 0.09 * (1 + dice(i, 5)) + dice(i, 1), q = q0 - q0.rounded(.down), x = dice(i, 2) + 0.12 * sin(t * 0.7 + Double(i)) - 0.5, y = (0.6 - 1.2 * q) * A, r = 0.0011 + 0.0022 * dice(i, 3)
+                let a = g.dust * (0.35 + 0.65 * abs(sin(t * 1.6 + Double(i) * 2))) * min(1, q * 6, (1 - q) * 6)
+                var p = plate(nil, r, r * 1.6) { _ in matrix(Spot(x: x, y: y)) }; p.kind = 3; p.tile = false; p.round = Float(r); p.soft = Float(r * 1.6); p.alpha = Float(a * 0.9); plates.append(p)
+            }
+        }
         var corners = Stagehand.Plate(texture: nil, half: SIMD2(1, 1), open: matrix_identity_float3x3, middle: matrix_identity_float3x3, close: matrix_identity_float3x3); corners.kind = 2; corners.alpha = 0.38; plates.append(corners)
         guard let img = Stagehand.shared.draw(plates, size: size) else { return nil }
         return light(img, g, size)
@@ -245,7 +267,20 @@ enum Moves {
     private static func light(_ i: CIImage, _ g: Glow, _ size: CGSize) -> CIImage {
         var img = i; let c = CGRect(origin: .zero, size: size)
         if g.glow > 0.01 { let b = CIFilter.bloom(); b.inputImage = img.clampedToExtent(); b.radius = Float(size.width * 0.03); b.intensity = Float(min(1, g.glow)); img = (b.outputImage ?? img).cropped(to: c) }
+        if g.flip { img = img.transformed(by: CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: size.width, ty: 0)) }
+        if g.bloom > 0.01 {
+            let e = min(1.3, g.bloom), m = CIFilter.motionBlur(); m.inputImage = img.clampedToExtent(); m.radius = Float(size.height * 0.03 * e); m.angle = .pi / 2
+            let soft = (m.outputImage ?? img).applyingGaussianBlur(sigma: Double(size.width) * 0.011 * e).cropped(to: c), k = 1 + 0.45 * e; img = ImageWork.matrix(soft, r: (k, k, k), bias: (0, 0, 0))
+        }
         if g.mono > 0 { img = ImageWork.controls(img, 0, 1.3) }
+        if g.red > 0 {
+            let f = CIFilter.falseColor(); f.inputImage = ImageWork.matrix(ImageWork.controls(img, 0, 1), r: (3.2, 3.2, 3.2), bias: (-0.96, -0.96, -0.96)).applyingFilter("CIColorClamp"); f.color0 = CIColor(red: 0.2, green: 0, blue: 0.03); f.color1 = CIColor(red: 1, green: 0.72, blue: 0.7)
+            if let o = f.outputImage { img = ImageWork.fade(o, min(1, g.red)).composited(over: img).cropped(to: c) }
+        }
+        func tint(_ k: Double, _ r: Double, _ gr: Double, _ b: Double) { if k > 0 { img = ImageWork.matrix(img, r: (1 + (r - 1) * k, 1 + (gr - 1) * k, 1 + (b - 1) * k), bias: (0, 0, 0)) } }
+        tint(min(1, g.amber), 1.18, 0.62, 0.2); tint(min(1, g.cold), 0.5, 0.8, 1.3)
+        if g.wash > 0 { let q = 0.62 * min(1, g.wash), b = 0.745 * q; img = ImageWork.matrix(img, r: (1 - q, 1 - q, 1 - q), bias: (b, b, b)) }
+        if g.level < 1 { let q = max(0, g.level); img = ImageWork.matrix(img, r: (q, q, q), bias: (0, 0, 0)) }
         if g.light > 0.004 { let l = min(1.2, g.light), k = 1 + 0.8 * l, b = 0.47 * l * l; img = ImageWork.matrix(img, r: (k, k, k), bias: (b, b, b)) }
         if g.dark > 0 { let k = 1 - 0.94 * min(1, g.dark); img = ImageWork.matrix(img, r: (k, k, k), bias: (0, 0, 0)) }
         return img.cropped(to: c)

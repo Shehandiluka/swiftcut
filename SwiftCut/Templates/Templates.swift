@@ -224,7 +224,8 @@ struct Template: Codable, Identifiable, Equatable {
 struct Loop: Identifiable, Codable, Equatable { let id: String, si: String, en: String, bpm: Double }
 enum Music {
     static let all = [Loop(id: "baila", si: "බයිලා", en: "Baila", bpm: 126), Loop(id: "beat", si: "බීට්", en: "Beat", bpm: 120), Loop(id: "lofi", si: "ලෝෆයි", en: "Lo-fi", bpm: 84), Loop(id: "calm", si: "සන්සුන්", en: "Calm", bpm: 72),
-        Loop(id: "drop-phonk", si: "ෆොන්ක් ඩ්‍රොප්", en: "Phonk drop", bpm: 130), Loop(id: "drop-love", si: "ආදර ඩ්‍රොප්", en: "Love drop", bpm: 92), Loop(id: "drop-baila", si: "බයිලා ඩ්‍රොප්", en: "Baila drop", bpm: 126), Loop(id: "drop-sky", si: "අහස් ඩ්‍රොප්", en: "Sky drop", bpm: 140), Loop(id: "drop-raja", si: "රජ ඩ්‍රොප්", en: "Royal drop", bpm: 104)]
+        Loop(id: "drop-phonk", si: "ෆොන්ක් ඩ්‍රොප්", en: "Phonk drop", bpm: 130), Loop(id: "drop-love", si: "ආදර ඩ්‍රොප්", en: "Love drop", bpm: 92), Loop(id: "drop-baila", si: "බයිලා ඩ්‍රොප්", en: "Baila drop", bpm: 126), Loop(id: "drop-sky", si: "අහස් ඩ්‍රොප්", en: "Sky drop", bpm: 140), Loop(id: "drop-raja", si: "රජ ඩ්‍රොප්", en: "Royal drop", bpm: 104),
+        Loop(id: "drop-rain", si: "වැස්ස", en: "Rain", bpm: 88), Loop(id: "drop-night", si: "රෑ", en: "Night", bpm: 96), Loop(id: "drop-hope", si: "බලාපොරොත්තුව", en: "Hope", bpm: 80)]
     static func find(_ id: String) -> Loop? { all.first { $0.id == id } ?? Library.shared.music.first { $0.id == id } }
     static func title(_ id: String) -> String { find(id)?.en ?? id }
     /// Bundled, or fetched from the library before.

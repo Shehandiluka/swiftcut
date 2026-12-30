@@ -1,15 +1,17 @@
 """The motion templates, written in beats. Run it to write SwiftCut/Resources/motion.json for the app; `--film id` draws one with the reference renderer."""
 import json,sys,os,uuid
-BPM={"drop-phonk":130,"drop-love":92,"drop-baila":126,"drop-sky":140,"drop-raja":104}
+BPM={"drop-phonk":130,"drop-love":92,"drop-baila":126,"drop-sky":140,"drop-raja":104,"drop-rain":88,"drop-night":96,"drop-hope":80}
 def S(beats,stage="full",enter="none",leave="none",hold="push",hit="",power=1.,**k):
     h=[]
     for w in hit.split():
         at,kinds=w.split(":")
-        for x in kinds.split("+"): n,_,p=x.partition("*"); h.append(dict(t=float(at),kind=n,power=float(p or 1)))
+        for x in kinds.split("+"):
+            x,_,l=x.partition("~"); n,_,p=x.partition("*"); e=dict(t=float(at),kind=n,power=float(p or 1)); h.append(e)             # name*power~length
+            if l: e["length"]=float(l)
     return dict(beats=beats,stage=stage,enter=enter,leave=leave,hold=hold,hits=h,power=power,**k)
 DROP="0:flash+shake+rgb+glow"
 T=[]
-def tpl(id,si,en,song,look,tint,group,shots,one=False): T.append(dict(id=id,si=si,en=en,song=song,look=look,tint=tint,group=group,shots=shots,one=one))
+def tpl(id,si,en,song,look,tint,group,shots,one=False,mood=False): T.append(dict(mood=mood,id=id,si=si,en=en,song=song,look=look,tint=tint,group=group,shots=shots,one=one))
 
 tpl("velocity","වේගය","Velocity","drop-phonk","moody","1F2A44","Hype",[
  S(4,"full","none","zoom","ease","0:mono 1:pulse*.5 2:pulse*.6 3:pulse*.8"),S(3,"full","zoom","pull","tilt","1:pulse*.7 2:rgb+pulse"),S(1,"full","pull","none","push","0.5:blink"),
@@ -68,9 +70,38 @@ tpl("cinema","සිනමා","Cinematic","drop-raja","teal","22333B","Epic",[
  S(8,"tunnel","none","zoom","push","",count=8),S(4,"depth","zoom","up","none","0:flash+shake+glow 2.5:pulse"),S(2,"full","up","left","rise","0:pulse 1.5:shake*.5"),S(2,"full","left","tumble","driftl","0:pulse 1.5:kickl"),S(4,"card","tumble","zoom","push","0:flash*.5 1.5:pulse 2.5:pulse"),
  S(8,"wall","none","none","push","0:flash*.6+shake*.6"),S(4,"depth","none","none","none","0:flash+shake+glow")])
 
+# ---------- moods: one photo or a few, a dark opening that holds its breath, colour at the drop, then the song's words
+OPEN=dict(
+ breath="0:fadein~2.6+flicker~3.4+mono~5.2 2.6:strike~.6 3.4:strike*.7~.4 4.6:pulse*.5 5.2:amber~.9 5.6:bloom*.8 6.1:cold*.7~.5+flip~.5 6.6:red~1.1 6.8:flip~.2 7.1:flip~.25+bloom*.7 7.7:strike~.3+red~.3",
+ storm="0:fadein~1.2+mono~8 1.5:strike~.35 2:flicker~1.4 3.5:strike~.3 3.9:strike*.6~.2 5:flicker~1 6:strike~.5+shake*.5 6.7:flip~.3 7:strike~.2 7.25:blink 7.5:strike~.5",
+ blood="0:red~8+fadein~2 1:flicker~2 3:thud~.8 4:thud~.8 5:thud~.8 5.5:flip~.4 6:thud~.8+flip~.2 6.5:bloom*.8 7:flip~.3 7.3:strike~.2 7.6:blink",
+ ember="0:amber~8+fadein~3+dust~8 2:bloom*.5 4:bloom*.7 5:flicker~1.2 6.2:flip~.4 6.6:strike*.5~.3 7:bloom 7.6:strike~.4",
+ frost="0:cold~8+fadein~2.4+dust~8 2.5:strike*.6~.4 4:bloom*.6 5:flip~.3 5.5:rgb*1.5 6:flicker~1 7:rgb*2+flip~.3 7.5:strike~.5",
+ mirror="0:mono~4+fadein~1.5 2:flip~1 3:bloom*.6 4:flip~.5+amber~1 5:flip~.5+cold~1 6:flip~.25+red~.6 6.5:flip~.25 7:flip~.25+rgb*2 7.5:strike~.5",
+ heart="0:fadein~1.5+mono~8 0.5:thud~.9 2:thud~.9 3.5:thud~.9 5:thud~.8 6:thud~.6 6.75:thud~.6 7.4:blink")
+HIT="0:flash*.8+bloom*1.2+shake*.5"
+def swell(n,first="",kind="bloom*.9"): return (HIT+" "+first+" "+" ".join(f"{q}:{kind}" for q in range(4,n,4))+f" 0:dust~{n}").strip()
+def mood(id,si,en,song,look,tint,o,after,one=True,hold0="ease"): tpl("mood-"+id,si,en,song,look,tint,"Mood",[S(8,"full","none","none",hold0,OPEN[o],.7)]+after,one,True)
+END=lambda n:f" {n-3}:fadeout~3"
+mood("breath","හුස්ම","Breath","drop-night","warm","3A2E1F","breath",[S(24,"full","none","none","push",swell(24)+END(24),.8)])
+mood("storm","අකුණු","Lightning","drop-rain","moody","1C2230","storm",[S(24,"full","none","none","orbit",swell(24)+END(24),.7)])
+mood("blood","රතු රෑ","Red night","drop-night","moody","4A0D12","blood",[S(24,"full","none","none","push",swell(24,"2:thud~.8 6:thud~.8 10:thud~.8 14:thud~.8")+END(24),.8)])
+mood("ember","ගිනි පුපුරු","Embers","drop-hope","warm","6B3A12","ember",[S(24,"depth","none","none","none",swell(24)+END(24))])
+mood("frost","සීතල","Frost","drop-rain","teal","16384A","frost",[S(24,"depth","none","none","none",swell(24)+END(24))])
+mood("mirror","කණ්ණාඩිය","Mirror","drop-night","vivid","2B2140","mirror",[S(24,"full","none","none","tilt",swell(24,"2:rgb 6:rgb 10:rgb 14:rgb")+END(24),.6)])
+mood("heart","හද ගැස්ම","Heartbeat","drop-hope","warm","5A1E2A","heart",[S(24,"full","none","none","push",swell(24,"2:thud~.8 6:thud~.8 10:thud~.8 14:thud~.8 18:thud~.8")+END(24),.8)])
+mood("letter","ලියුම","Letter","drop-hope","warm","4B4033","ember",[S(24,"card","none","none","push",swell(24)+END(24))])
+mood("grey","අළු පාට","Grey","drop-rain","moody","2A2A2A","storm",[S(24,"full","none","none","push",swell(24)+" 0:mono~24"+END(24),.8)])
+mood("two","එදා සහ අද","Then and now","drop-night","warm","33302A","breath",[S(12,"full","none","none","push",swell(12),.8),S(12,"full","none","none","orbit",swell(12)+END(12),.8)],False)
+mood("three","මතක තුනක්","Three memories","drop-hope","warm","3B2F2F","mirror",[S(8,"full","none","none","push",swell(8),.8),S(8,"depth","none","none","none",swell(8)),S(8,"card","none","none","push",swell(8)+END(8))],False)
+mood("four","හතරක්","Four of us","drop-rain","teal","223344","frost",[S(4,"full","none","none","push",HIT+" 0:dust~4"),S(4,"full","none","none","rise","0:bloom+dust~4"),S(4,"full","none","none","orbit","0:bloom+dust~4"),S(4,"full","none","none","tilt","0:bloom+dust~4"),S(8,"depth","none","none","none",swell(8)+END(8))],False)
+mood("wall","මතක බිත්තිය","Wall of memories","drop-night","warm","2E2A3D","heart",[S(8,"full","none","none","push",swell(8),.8),S(8,"wall","none","none","push","0:bloom*.7"),S(8,"depth","none","none","none",swell(8)+END(8))],False)
+mood("burn","පිච්චුණු ෆිල්ම්","Burnt film","drop-rain","warm","5C2C0C","ember",[S(12,"full","none","none","hand",swell(12,"2:amber~.4 6:amber~.3+flip~.3 9:strike*.5~.3"),.9),S(12,"full","none","none","hand",swell(12,"2:amber~.4 7:strike*.5~.3")+END(12),.9)],False)
+mood("neon","නියොන් රෑ","Neon night","drop-night","vivid","2A0F45","frost",[S(24,"full","none","none","orbit",swell(24,"2:rgb*1.4 6:rgb*1.4 10:rgb*1.4+flip~.3 14:rgb*1.4 18:rgb*1.4")+END(24),.8)])
+
 def scene(t,pics,W=None):
     b=60/BPM[t["song"]]; out=[]
-    for i,s in enumerate(t["shots"]): m=dict(s); m["pic"]=0 if t["one"] else i; m["hits"]=[dict(h,t=h["t"]*b) for h in s["hits"]]; out.append(m)
+    for i,s in enumerate(t["shots"]): m=dict(s); m["pic"]=0 if t["one"] else i; m["hits"]=[dict(h,t=h["t"]*b,**({"length":h["length"]*b} if "length" in h else {})) for h in s["hits"]]; out.append(m)
     return dict(shots=out,pics=pics,beat=b,look=t["look"])
 if __name__=="__main__":
     for t in T: n=sum(s["beats"] for s in t["shots"]); assert 28<=n<=37 and n==int(n),(t["id"],n)
@@ -79,8 +110,15 @@ if __name__=="__main__":
         names=sys.argv[i+5:] or sorted(glob.glob(folder+"/*")); pics=render.load([x.split("@")[0] for x in names])
         for p,x in zip(pics,names):
             if "@" in x: render.FOCUS[id(p)]=tuple(float(v) for v in x.split("@")[1].split(","))
-        render.video(scene(t,pics),out,f"{mus}/{t['song']}.m4a")
+        sc=scene(t,pics)
+        if t["mood"] and os.environ.get("WORDS"):
+            import cv2; b=60/BPM[t["song"]]; W=sorted(glob.glob(os.environ["WORDS"]+"/*.png")); at=8*b+.3; ln=[1,.75,.75,1.5]; sc["words"]=[]
+            for k in range(200):
+                d=ln[k%4]*b
+                if at+d>30*b: break
+                im=cv2.imread(W[k%len(W)],-1); sc["words"].append((at,at+d-.04,cv2.resize(im,(render.W,render.H),interpolation=cv2.INTER_AREA).astype("float32"))); at+=d
+        render.video(sc,out,f"{mus}/{t['song']}.m4a")
     elif "--json" in sys.argv:
-        o=[dict(id=str(uuid.uuid5(uuid.NAMESPACE_URL,"swiftcut.motion/"+t["id"])).upper(),key=t["id"],si=t["si"],en=t["en"],song=t["song"],look=t["look"],tint=t["tint"],group=t["group"],one=t["one"],shots=[{k:v for k,v in s.items()} for s in t["shots"]]) for t in T]
+        o=[dict(id=str(uuid.uuid5(uuid.NAMESPACE_URL,"swiftcut.motion/"+t["id"])).upper(),key=t["id"],si=t["si"],en=t["en"],song=t["song"],look=t["look"],tint=t["tint"],group=t["group"],one=t["one"],mood=t["mood"],shots=[{k:v for k,v in s.items()} for s in t["shots"]]) for t in T]
         json.dump(o,open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","..","SwiftCut","Resources","motion.json"),"w"),ensure_ascii=False,separators=(",",":"))
     else: print(len(T),[ (t["id"],sum(s["beats"] for s in t["shots"]),len(t["shots"])) for t in T])

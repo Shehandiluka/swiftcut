@@ -7,7 +7,7 @@ enum MotionTemplates {
     enum Part { case opening, drop, middle, ending }
     struct Phrase { var part: Part; var shots: [Shot] }
     private struct Line: Decodable {
-        var id: UUID, key: String, si: String, en: String, song: String, look: Look, tint: String, group: String, one: Bool, shots: [Shot]
+        var id: UUID, key: String, si: String, en: String, song: String, look: Look, tint: String, group: String, one: Bool, mood: Bool, shots: [Shot]
     }
     static let dropBeat = 8.0
     private static let lines: [Line] = {
@@ -15,7 +15,7 @@ enum MotionTemplates {
         return (try? JSONDecoder().decode([Line].self, from: d)) ?? []
     }()
     /// Every eight beats that stand on their own, for making new templates out of.
-    static let phrases: [Phrase] = lines.flatMap { l -> [Phrase] in
+    static let phrases: [Phrase] = lines.filter { !$0.mood }.flatMap { l -> [Phrase] in
         var out: [Phrase] = [], now: [Shot] = [], sum = 0.0, start = 0.0; let whole = l.shots.reduce(0.0) { $0 + $1.beats }
         for s in l.shots {
             now.append(s); sum += s.beats; guard sum.truncatingRemainder(dividingBy: 8) == 0 || sum == whole else { continue }
@@ -24,6 +24,9 @@ enum MotionTemplates {
         }
         return out
     }
+    /// The dark opening and what follows it, for each mood; `one` is for a single photo.
+    static let moods: [(one: Bool, look: Look, opening: Shot, rest: [Shot])] = lines.filter(\.mood).compactMap { l in l.shots.first.map { (l.one, l.look, $0, Array(l.shots.dropFirst())) } }
+    static let moody: Set<UUID> = Set(lines.filter(\.mood).map(\.id))
     static let all: [Template] = lines.map { l in
         let bpm = Music.all.first { $0.id == l.song }?.bpm ?? 120, beat = 60 / bpm
         var t = Template(name: L(l.si, l.en), slots: l.shots.map { s in

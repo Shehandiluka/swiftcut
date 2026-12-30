@@ -1033,6 +1033,11 @@
         "type": "number",
         "minimum": 0,
         "maximum": 3
+       },
+       "length": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 7200
        }
       }
      }

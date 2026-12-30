@@ -117,3 +117,26 @@ def d5(put,th,sub,b,ch,bars):
 def ch(*n): return [C[x] for x in n]
 if __name__=="__main__":
     make("drop-phonk",130,ch("Am","Am","F","G"),i1,d1); make("drop-love",92,ch("C","G","Am","F"),i2,d2); make("drop-baila",126,ch("G","C","D","G"),i3,d3); make("drop-sky",140,ch("F","G","Am","C"),i4,d4); make("drop-raja",104,ch("Dm","C","Bb","A"),i5,d5)
+    # three slow ones for the moods
+    def sad(tune,oct=0):
+        def i(put,b,ch):
+            for r in range(2):
+                for k,q in enumerate(np.arange(0,4,.5)): c=ch[r]; put(piano([c[0]-12,c[1],c[2],c[1]+12,c[2],c[1],c[2],c[0]][k],1.),r*4+q,.26,(-1)**k*.25)
+                for m in ch[r]: put(pad(m,4*b),r*4,.08)
+            for q,m,d in tune[0]: put(chop(m-12+oct,d*b),q,.13)
+            put(filt(boom(),160),4,.3,0,False)
+        def d(put,th,sub,b,ch,bars):
+            for r in after(bars):
+                o=r*4; c=ch[r%4]
+                for m in c: put(strings(m,4.1*b),o,.1); put(pad(m+12,4*b),o,.06)
+                for k,q in enumerate(np.arange(0,4,.5)): put(piano([c[0]-12,c[1],c[2],c[1]+12,c[0]+12,c[1]+12,c[2],c[1]][k],1.),o+q,.2,(-1)**k*.3)
+                th(o,1); th(o+2.75,.6)
+                put(snare(),o+2,.28); put(clap(),o+2,.4)
+                for q in range(8): put(hat(.02),o+q/2,.1,.3)
+                for q,m,l in tune[r%4]: put(chop(m-12+oct,l*b*.96),o+q,.27,-.05); put(flute(m+oct,l*b),o+q,.07,.35)
+                s=c[0]-24 if c[0]>=52 else c[0]-12; sub(s,o,2.6,.62); sub(s,o+2.75,1.1,.5)
+        return i,d
+    A=[[(0,76,1.4),(1.5,74,.5),(2,72,1),(3,71,.9)],[(0,69,2.4),(2.5,72,.5),(3,74,.9)],[(0,76,1.4),(1.5,79,.5),(2,76,1.8)],[(0,74,1),(1,71,1),(2,67,1.8)]]
+    B=[[(0,74,.9),(1,77,.9),(2,76,.5),(2.5,74,1.4)],[(0,72,1.9),(2,69,1.8)],[(0,70,.9),(1,74,.9),(2,77,1.8)],[(0,76,1.4),(1.5,73,.5),(2,69,1.8)]]
+    D=[[(0,79,2.4),(2.5,76,.5),(3,74,.9)],[(0,76,1.9),(2,72,1.8)],[(0,74,1.4),(1.5,76,.5),(2,79,1.8)],[(0,78,1.9),(2,74,1.8)]]
+    make("drop-rain",88,ch("Am","F","C","G"),*sad(A)); make("drop-night",96,ch("Dm","Bb","Gm","A"),*sad(B)); make("drop-hope",80,ch("Em","C","G","D"),*sad(D))

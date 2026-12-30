@@ -15,7 +15,7 @@ final class Stagehand: @unchecked Sendable {
         var rect = SIMD4<Float>(0, 0, 1, 1)       // the part of the texture that is shown
         var band = SIMD4<Float>(-9, 9, -9, 9)     // the part of the canvas it may touch
         var round: Float = 0, border: Float = 0, split: Float = 0, shade: Float = 1, alpha: Float = 1, soft: Float = 0
-        var kind: Float = 0                       // 0 picture, 1 shadow, 2 the darkened corners
+        var kind: Float = 0                       // 0 picture, 1 shadow, 2 the darkened corners, 3 a speck of light
         var most = 26
     }
     private struct U { var i0, im, i1: simd_float3x3; var a, b, rect, band, d: SIMD4<Float> }
@@ -33,11 +33,11 @@ final class Stagehand: @unchecked Sendable {
     fragment float4 plateF(V v [[stage_in]], constant U& u [[buffer(0)]], texture2d<float> tex [[texture(0)]]) {
         constexpr sampler s(filter::linear, mip_filter::linear, address::clamp_to_edge);
         float2 c = v.c, h = u.a.xy;
-        if (u.d.y > 1.5) { float r = length(float2(c.x * 1.25, c.y / u.d.w * 1.25)), k = clamp((r - 0.38) / 0.5, 0.0, 1.0); return float4(0, 0, 0, u.b.z * k * k); }
+        if (u.d.y > 1.5 && u.d.y < 2.5) { float r = length(float2(c.x * 1.25, c.y / u.d.w * 1.25)), k = clamp((r - 0.38) / 0.5, 0.0, 1.0); return float4(0, 0, 0, u.b.z * k * k); }
         float3 q = u.im * float3(c, 1); float2 um = on(u.im, c), u0 = on(u.i0, c), u1 = on(u.i1, c);
         float2 dx = dfdx(um), dy = dfdy(um); float px = max(1e-5, max(length(dx), length(dy)) * 0.75);
         if (q.z <= 0 || q.z > 20 || c.x < u.band.x || c.x >= u.band.y || c.y < u.band.z || c.y >= u.band.w) return float4(0);
-        if (u.d.y > 0.5) { float d = edge(um, h, u.a.z), w = max(u.d.z, px); return float4(0, 0, 0, u.b.z * (1 - smoothstep(-w, w, d))); }
+        if (u.d.y > 0.5) { float d = edge(um, h, u.a.z), w = max(u.d.z, px), a = u.b.z * (1 - smoothstep(-w, w, d)); return u.d.y > 2.5 ? float4(a) : float4(0, 0, 0, a); }
         int n = int(u.b.w); float2 size = float2(tex.get_width(), tex.get_height()), per = u.rect.zw * size / (2 * h);
         float stride = max(max(length(dx * per), length(dy * per)), length((u1 - u0) * per) / float(max(n, 1)) * 0.6), l = max(0.0, log2(max(stride, 1e-4)));
         float4 sum = 0;
@@ -139,7 +139,7 @@ final class Stagehand: @unchecked Sendable {
     }
     /// The part of the canvas a plate can touch while the shutter is open; nil when it is out of sight.
     private static func reach(_ p: Plate, _ tall: Float) -> SIMD4<Float>? {
-        let all = SIMD4<Float>(-0.5, -tall / 2, 0.5, tall / 2); if p.tile || p.kind > 1.5 { return all }
+        let all = SIMD4<Float>(-0.5, -tall / 2, 0.5, tall / 2); if p.tile || p.kind == 2 { return all }
         let grow = 1 + p.split; var lo = SIMD2<Float>(9, 9), hi = -lo, behind = 0
         for m in [p.open, p.middle, p.close] { for sx in [Float(-1), 1] { for sy in [Float(-1), 1] {
             let q = m * SIMD3<Float>(sx * (p.half.x * grow + p.soft), sy * (p.half.y * grow + p.soft), 1)

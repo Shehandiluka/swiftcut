@@ -110,9 +110,21 @@ def hold(kind,f,t,pw,seed=0):
     return p
 def hits(l,t):
     """What the beats do: a movement, and light, colour split and glow."""
-    p=plate(); g=dict(light=0.,rgb=0.,glow=0.,dark=0.,mono=0.)
+    p=plate(); g=dict(light=0.,rgb=0.,glow=0.,dark=0.,mono=0.,bloom=0.,wash=0.,red=0.,amber=0.,cold=0.,flip=0,level=1.,dust=0.)
     for h in l:
-        d=t-h['t']
+        d=t-h['t']; n=h.get('length',.2); w=h.get('power',1); k=h['kind']; on=-.0005<=d<n
+        if k=='bloom':                                                                # swells into the beat and falls away after it
+            if -.13<d<1: e=(1+d/.13)**2 if d<0 else math.exp(-d*8.5); g['bloom']=max(g['bloom'],e*w); p['s']*=1+.05*e*w
+            continue
+        if k=='fadein': g['level']*=soft(d/n) if d>=0 else 0; continue
+        if on:
+            if k=='strike': g['wash']=max(g['wash'],w*(1-d/n)**.5)
+            elif k=='flicker': g['level']*=.18+.82*hash1(int(d*13),h['t'])
+            elif k=='fadeout': g['level']*=1-soft(d/n)
+            elif k in('red','amber','cold'): g[k]=max(g[k],w)
+            elif k=='flip': g['flip']=1
+            elif k=='dust': g['dust']=w
+            elif k=='thud': e=math.exp(-d*11)+.7*math.exp(-abs(d-.24)*14)*(d>.2); p['s']*=1+.07*e*w; g['level']*=1-.25*(1-min(1,e))*w
         if d<-.0005: continue
         w=h.get('power',1); k=h['kind']; e=math.exp(-d*8.5)*w
         if k=='pulse': p['s']*=1+.13*e
@@ -126,7 +138,7 @@ def hits(l,t):
         elif k=='rgb': g['rgb']+=.035*math.exp(-d*9)*w
         elif k=='glow': g['glow']+=.9*math.exp(-d*4.5)*w
         elif k=='blink': g['dark']=max(g['dark'],w if (d*24)%2<1 and d<.21 else 0)
-        elif k=='mono': g['mono']=max(g['mono'],w if d<h.get('length',.2) else 0)
+        elif k=='mono': g['mono']=max(g['mono'],w if d<n else 0)
     return p,g
 
 def stage(sc,i,t,L):
@@ -256,9 +268,22 @@ def stage(sc,i,t,L):
     return base,g
 
 def finish(c,g,sc,t):
-    c=np.clip(c,0,400); 
+    c=np.clip(c,0,400)
+    if g['dust']>0:
+        for i in range(18):
+            q=(t*.09*(1+hash1(i,5))+hash1(i,1))%1; x=(hash1(i,2)+.12*math.sin(t*.7+i))*W; y=(1.1-1.2*q)*H; r=W*(.0011+.0022*hash1(i,3)); a=g['dust']*(.35+.65*abs(math.sin(t*1.6+i*2)))*min(1,q*6,(1-q)*6)
+            y0,y1,x0,x1=int(y-6*r),int(y+6*r)+1,int(x-4*r),int(x+4*r)+1
+            if y0<0 or x0<0 or y1>=H or x1>=W: continue
+            yy,xx=np.mgrid[y0:y1,x0:x1]; c[y0:y1,x0:x1]+=(np.exp(-(((xx-x)/r)**2+((yy-y)/(r*1.6))**2)/2)*230*a)[...,None]
+    if g['flip']: c=c[:,::-1]
+    if g['bloom']>.01: e=min(1.3,g['bloom']); m=cv2.blur(c.astype(np.float32),(1,max(1,int(H*.075*e)|1))); c=cv2.GaussianBlur(m,(0,0),max(.3,W*.012*e))*(1+.45*e)
     if g['glow']>.01: s=cv2.resize(np.clip(c-90,0,255),(W//6,H//6),interpolation=cv2.INTER_AREA); s=cv2.GaussianBlur(s,(0,0),7); c=c+cv2.resize(s,(W,H))*1.5*min(1.2,g['glow'])
     if g['mono']>0: y=c@np.array([.11,.59,.3],np.float32); c=np.dstack([np.clip((y-128)*1.35+128,0,255)]*3)
+    if g['red']>0: y=np.clip(((c@np.array([.11,.59,.3],np.float32))/255-.30)*3.2,0,1)[...,None]; c=c*(1-g['red'])+g['red']*255*(np.array([.03,0,.2])*(1-y)+np.array([.7,.72,1.])*y)
+    if g['amber']>0: c=c*(1-g['amber'])+g['amber']*c*np.array([.2,.62,1.18])
+    if g['cold']>0: c=c*(1-g['cold'])+g['cold']*c*np.array([1.3,.8,.5])
+    if g['wash']>0: q=.62*g['wash']; c=c*(1-q)+190*q
+    if g['level']<1: c=c*max(0,g['level'])
     if g['light']>.004: l=min(1.2,g['light']); c=c*(1+.8*l)+120*l*l
     if g['dark']>0: c=c*(1-.94*min(1,g['dark']))
     lk=sc.get('look'); c=np.clip(c,0,255)
@@ -278,7 +303,10 @@ def frame(n):
         L=m['beats']*SC['beat']
         if t<at+L-1e-6 or i==len(SC['shots'])-1: break
         at+=L
-    c,g=stage(SC,i,t-at,L); return finish(c,g,SC,t).astype(np.uint8)
+    c,g=stage(SC,i,t-at,L); c=finish(c,g,SC,t)
+    for a,b,img in SC.get('words',[]):                                                # words come one at a time, on top of everything
+        if a<=t<b: k=min(1,(t-a)/.07); al=img[...,3:]/255.*k*max(0,g['level']); c=c*(1-al)+img[...,:3]*al
+    return c.astype(np.uint8)
 def init(s): global SC; SC=s
 def load(pics):
     out=[]

@@ -10,4 +10,8 @@
 
 The photos in the bundled films are from the Kodak Lossless True Color Image Suite, which Kodak released for unrestricted use. None shows a recognisable person as its subject. Replace them with Swift Labs' own photos before a wide launch if possible.
 
+The moods (`mood` in templates.py) are for one photo or a few: a dark opening of eight beats, colour at the drop, a blur on every bar, dust, and words shown one at a time (`SongTemplate.lyrics`). Words are typed by the person; no lyrics are in the app.
+
+`SongTemplate` writes a template for any song. It finds the drop from loudness, then lays phrases of eight beats from the bundled templates over the song.
+
 Not done yet: neighbouring clips that are videos don't appear in the scenes with many pictures (wall, tunnel, carousel), only photos do.

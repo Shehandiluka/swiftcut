@@ -84,6 +84,7 @@ struct TemplateDetail: View {
     @State private var song: Song?
     @State private var choosing = false
     @State private var match = true
+    @State private var words = ""
     @State private var stars = 0
     @State private var said: String?
     @State private var blocking = false
@@ -100,6 +101,7 @@ struct TemplateDetail: View {
             }.padding(.horizontal, 24)
             VStack(spacing: 10) {
                 Button { choosing = true } label: { HStack(spacing: 10) { Image(systemName: "music.note"); Text(song?.name ?? library.map(Music.title) ?? (t.sound != nil ? L("මේකේම සද්දය", "Its own sound") : L("Music නැහැ", "No music"))).lineLimit(1); Spacer(); Text(L("මාරු කරන්න", "Change")).foregroundStyle(Theme.quiet) }.font(.system(size: 14, weight: .medium)).padding(.horizontal, 14).frame(minHeight: 46).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)) }.buttonStyle(Press())
+                if MotionTemplates.moody.contains(t.id) { TextField(L("සින්දුවේ වචන, ඕන නම් (එකින් එක පේනවා)", "Words to show one by one, if you like"), text: $words, axis: .vertical).lineLimit(1...3).font(.system(size: 14)).padding(12).background(Theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityIdentifier("templateWords") }
                 if song != nil { Toggle(L("Cuts මේ සින්දුවේ beat එකට ගන්න", "Move the cuts to this song's beat"), isOn: $match).font(.system(size: 14)).tint(Theme.accent).padding(.horizontal, 4) }
                 if t.premium == true, !shop.premium { Button(L("Premium එකෙන් අරින්න", "Unlock with Premium")) { r.cover = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { r.cover = .premium } }.buttonStyle(BigButton()) }
                 else { PhotosPicker(selection: $items, maxSelectionCount: MotionTemplates.single.contains(t.id) ? 1 : t.places, selectionBehavior: .ordered, matching: .any(of: [.videos, .images])) { Text("Use template").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50).background(Theme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous)) }.accessibilityIdentifier("useTemplate") }
@@ -143,6 +145,7 @@ struct TemplateDetail: View {
                         BeatSync.mark(&p.audios[i], map); p.audios[i].duration = min(p.audios[i].total - p.audios[i].sourceStart, p.mainEnd)
                         } }
                 }
+                if !words.isEmpty, let a = p.audios.first, let map = try? await BeatMap.of(Store.url(id, a.file)), let x = SongTemplate.lyrics(words, map, songFrom: a.sourceStart, start: p.clips.first?.duration ?? 0, end: p.mainEnd - 0.4) { p.texts.append(x) }
                 try Store.save(p); if let c = t.code { Task { await Gallery.shared.used(c) } }; step = nil; items = []; r.launch(p)
             } catch { Store.delete(id); problem = error.localizedDescription; step = nil; items = [] }
         }

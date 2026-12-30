@@ -20,10 +20,12 @@ struct BeatFlow: View {
     @State private var problem: String?
     @State private var kept = false
     @State private var seed = 1
+    @State private var mood = false
+    @State private var words = ""
     @State private var seconds = 20.0
     private var plan: Project? {
         guard !media.isEmpty, let a = song, let m = map else { return nil }
-        if dance, let p = SongTemplate.project(media, song: a, map: m, seconds: seconds, seed: seed, look: look, aspect: aspect, id: id) { return p }
+        if dance, let p = SongTemplate.project(media, song: a, map: m, seconds: seconds, seed: seed, look: look, aspect: aspect, id: id, mood: mood, words: words) { return p }
         return BeatSync.project(media, song: a, map: m, mode: mode, transition: joins == .none ? Transition() : Transition(kind: joins, duration: 0.35), look: look, aspect: aspect, id: id, name: a.name)
     }
     private var ready: Bool { plan != nil && media.count >= (dance ? 1 : 2) }
@@ -44,8 +46,10 @@ struct BeatFlow: View {
                     if map != nil { part(3, L("රිද්මය", "The rhythm")) {
                         Toggle(L("Beat එකට නටවන්න (zoom, spin, 3D)", "Make them dance (zoom, spin, 3D)"), isOn: $dance).font(.system(size: 15, weight: .medium)).tint(Theme.accent)
                         if dance {
+                            Strip([false, true], now: mood, name: { $0 ? L("හැඟීම් (මූඩ්)", "Mood") : L("වේගවත්", "Fast") }) { mood = $0 }.padding(.horizontal, -18)
                             Strip([15.0, 20, 30, 45, 60], now: seconds, name: { L("තත්පර \(Int($0))", "\(Int($0)) s") }) { seconds = $0 }.padding(.horizontal, -18)
-                            if ready, let p = plan { PlanPlayer(project: p, key: "\(seed)-\(seconds)-\(look.rawValue)-\(aspect.rawValue)-\(media.map(\.file).joined())-\(map?.tempo.bpm ?? 0)-\(map?.beats.first?.t ?? 0)-\(song?.file ?? "")").aspectRatio(aspect.size.width / aspect.size.height, contentMode: .fit).frame(maxHeight: 420).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+                            if ready, let p = plan { PlanPlayer(project: p, key: "\(seed)-\(mood)-\(words)-\(seconds)-\(look.rawValue)-\(aspect.rawValue)-\(media.map(\.file).joined())-\(map?.tempo.bpm ?? 0)-\(map?.beats.first?.t ?? 0)-\(song?.file ?? "")").aspectRatio(aspect.size.width / aspect.size.height, contentMode: .fit).frame(maxHeight: 420).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+                            TextField(L("සින්දුවේ වචන, ඕන නම් (එකින් එක පේනවා)", "Words to show one by one, if you like"), text: $words, axis: .vertical).lineLimit(1...4).font(.system(size: 15)).padding(12).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)).accessibilityIdentifier("beatWords")
                             Button { Haptic.snap(); seed += 1 } label: { Label(L("වෙන විදියකට", "Another way"), systemImage: "dice") }.buttonStyle(BigButton(fill: Theme.raised, ink: Theme.text)).accessibilityIdentifier("beatShuffle")
                         } else { Strip(BeatSync.Mode.allCases.filter { $0 != .custom }, now: mode, name: \.name) { mode = $0 }.padding(.horizontal, -18)
                             Strip([.none, .dissolve, .zoom, .whip, .flash, .warp, .blur, .push], now: joins, name: { $0 == .none ? "Cut" : $0.name }) { joins = $0 }.padding(.horizontal, -18) }

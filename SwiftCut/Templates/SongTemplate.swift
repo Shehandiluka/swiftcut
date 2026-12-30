@@ -19,7 +19,8 @@ enum SongTemplate {
         let p = pace(Array(g.prefix(17))); while g[0] - p > -0.08 { g.insert(max(0, g[0] - p), at: 0) }
         return g
     }
-    static func make(_ m: BeatMap, seconds: Double, seed: Int, look: Look = .none, aspect: Aspect = .tall, name: String = "") -> Made? {
+    static func make(_ m: BeatMap, seconds: Double, seed: Int, look given: Look = .none, aspect: Aspect = .tall, name: String = "", mood: Bool = false, photos: Int = 9) -> Made? {
+        var look = given
         let g = grid(m), bank = MotionTemplates.phrases; guard g.count >= 17, !bank.isEmpty else { return nil }
         let beat = (g[g.count - 1] - g[0]) / Double(g.count - 1)
         func near(_ t: Double) -> Int { g.indices.min { abs(g[$0] - t) < abs(g[$1] - t) } ?? 0 }
@@ -33,22 +34,38 @@ enum SongTemplate {
         if beats < 16 { start = max(0, g.count - 17); beats = 16; opening = false }
 
         var dice = Dice(s: UInt64(truncatingIfNeeded: seed &* 7919 &+ 17)), used: [Int] = [], shots: [MotionTemplates.Shot] = []
-        for k in 0..<(beats / 8) {
+        if mood {
+            let fit = MotionTemplates.moods.filter { photos > 1 || $0.one }; guard !fit.isEmpty else { return nil }
+            let m = fit[dice.pick(fit.count)]; if given == .none { look = m.look }
+            shots = [m.opening] + stretch(m.rest, to: Double(beats - 8))
+        } else { for k in 0..<(beats / 8) {
             let e = energy(time(Double(start + k * 8) + 0.5)), last = k == beats / 8 - 1
             let want: MotionTemplates.Part = k == 0 && opening ? .opening : opening && k == 1 ? .drop : last ? .ending : e == .low ? .opening : k == 0 ? .drop : .middle
             var from = bank.indices.filter { bank[$0].part == want && !used.contains($0) }; if from.isEmpty { from = bank.indices.filter { bank[$0].part == want } }
             guard !from.isEmpty else { return nil }
             let i = from[dice.pick(from.count)]; used.append(i); var next = bank[i].shots
             join(&shots, &next); shots += next
-        }
+        } }
         var at = Double(start), slots: [Template.Slot] = []
         for s in shots {
             let a = time(at), b = time(at + s.beats); var v = Move(stage: s.stage, enter: s.enter, leave: s.leave, hold: s.hold, power: s.power, count: s.count)
-            v.hits = s.hits.map { Move.Hit(t: max(0, time(at + $0.t) - a), kind: $0.kind, power: $0.power) }
+            v.hits = s.hits.map { h -> Move.Hit in
+                let from = max(0, time(at + h.t) - a); return Move.Hit(t: from, kind: h.kind, power: h.power, length: h.length.map { max(0.02, time(at + h.t + $0) - a - from) })
+            }
             var o = Template.Slot(length: max(0.12, b - a)); o.move = v; o.look = look; o.accepts = .any; slots.append(o); at += s.beats
         }
         var t = Template(name: name, slots: slots); t.aspect = aspect; t.bpm = 60 / beat; if opening { t.drop = time(Double(start + 8)) - time(Double(start)) }
         return Made(template: t, from: time(Double(start)))
+    }
+    /// The part after the drop, made as long as is needed: the last picture stays longer or leaves sooner, with a swell on every bar.
+    private static func stretch(_ l: [MotionTemplates.Shot], to n: Double) -> [MotionTemplates.Shot] {
+        var out: [MotionTemplates.Shot] = [], sum = 0.0
+        for s in l where sum < n - 0.01 { var x = s; x.beats = min(s.beats, n - sum); out.append(x); sum += x.beats }
+        guard let k = out.indices.last else { return out }
+        let old = out[k].beats, all = old + n - sum; out[k].beats = all
+        out[k].hits.removeAll { $0.kind == .fadeout || $0.kind == .dust || $0.t > all - 1 }
+        for q in stride(from: (old / 4).rounded(.up) * 4, to: all - 1, by: 4) { out[k].hits.append(.init(t: q, kind: .bloom, power: 0.9)) }
+        out[k].hits += [.init(t: 0, kind: .dust, power: 1, length: all), .init(t: max(0, all - 3), kind: .fadeout, power: 1, length: min(3, all))]; return out
     }
     /// Two phrases that weren't written for each other: the second comes in the way the first goes out.
     private static func join(_ a: inout [MotionTemplates.Shot], _ b: inout [MotionTemplates.Shot]) {
@@ -57,10 +74,26 @@ enum SongTemplate {
         if free.contains(b[0].stage) { if a[l].leave == .none, a[l].stage != .wall { a[l].leave = b[0].enter == .none ? .zoom : b[0].enter }; b[0].enter = a[l].leave == .none ? .none : a[l].leave } else { a[l].leave = .none }
     }
     /// Pictures and a song in; a finished project out.
-    static func project(_ media: [Media], song: AudioItem, map: BeatMap, seconds: Double, seed: Int, look: Look, aspect: Aspect, id: UUID) -> Project? {
-        guard !media.isEmpty, let m = make(map, seconds: seconds, seed: seed, look: look, aspect: aspect, name: song.name) else { return nil }
+    static func project(_ media: [Media], song: AudioItem, map: BeatMap, seconds: Double, seed: Int, look: Look, aspect: Aspect, id: UUID, mood: Bool = false, words: String = "") -> Project? {
+        guard !media.isEmpty, let m = make(map, seconds: seconds, seed: seed, look: look, aspect: aspect, name: song.name, mood: mood, photos: media.count) else { return nil }
         var p = Project(name: song.name); p.id = id; p.aspect = aspect
         p.clips = m.template.slots.enumerated().map { Template.fit(media[$0.offset % media.count], $0.element, round: $0.offset / media.count) }
-        var a = song; a.start = 0; a.sourceStart = m.from; a.duration = min(max(0.2, a.total - m.from), p.mainEnd); a.fadeOut = min(1, a.duration / 5); BeatSync.mark(&a, map); p.audios = [a]; return p
+        var a = song; a.start = 0; a.sourceStart = m.from; a.duration = min(max(0.2, a.total - m.from), p.mainEnd); a.fadeOut = min(1, a.duration / 5); BeatSync.mark(&a, map); p.audios = [a]
+        let start = mood ? p.clips[0].duration : (m.template.drop ?? 0); if let t = lyrics(words, map, songFrom: m.from, start: start, end: p.mainEnd - 0.4) { p.texts.append(t) }
+        return p
+    }
+    /// Words someone typed, one at a time, each beginning where something is heard. Longer words stay longer.
+    static func lyrics(_ s: String, _ m: BeatMap, songFrom: Double, start: Double, end: Double) -> TextItem? {
+        let w = s.split(whereSeparator: { $0.isWhitespace }).prefix(200).map(String.init); guard !w.isEmpty, end - start > 1 else { return nil }
+        let heard = m.onsets.map { $0 - songFrom }.filter { $0 > start - 0.05 && $0 < end }, size = w.map { 2 + Double($0.count) }, total = size.reduce(0, +)
+        let pace = min((end - start) / total, 0.95 / (total / Double(w.count)))       // never slower than about a word a second
+        var at = start, begins: [Double] = []
+        for z in size {
+            var t = at; if let n = heard.min(by: { abs($0 - at) < abs($1 - at) }), abs(n - at) < 0.16 { t = n }
+            if let l = begins.last, t - l < 0.14 { t = l + 0.14 }; begins.append(min(t, end)); at += z * pace
+        }
+        let stop = min(end, max(at, (begins.last ?? start) + 0.3)), first = begins[0]; var x = TextItem(text: w.joined(separator: " "), start: first, duration: max(0.3, stop - first))
+        x.words = w.enumerated().map { i, v in Word(text: v, t: begins[i] - first, d: max(0.1, (i + 1 < w.count ? begins[i + 1] : stop) - begins[i])) }
+        x.style.words = .oneByOne; x.style.font = "SCHeavy"; x.style.size = 96; x.pose.y = -0.34; return x
     }
 }

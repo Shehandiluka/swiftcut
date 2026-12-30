@@ -10,7 +10,7 @@ final class MotionTemplateTests: XCTestCase {
         try? FileManager.default.createDirectory(atPath: d, withIntermediateDirectories: true); try? UIImage(cgImage: c).jpegData(compressionQuality: 0.8)?.write(to: URL(fileURLWithPath: d + "/" + name + ".jpg"))
     }
     func testAllAreThere() throws {
-        XCTAssertEqual(MotionTemplates.all.count, 15)
+        XCTAssertEqual(MotionTemplates.all.count, 30)
         for t in MotionTemplates.all {
             XCTAssertNoThrow(try TemplateStore.check(t), t.name); XCTAssertNotNil(Music.url(t.music!), t.name); XCTAssertNotNil(MotionTemplates.film(t), t.name)
             XCTAssertTrue(Template.supported.isSuperset(of: t.features)); XCTAssertLessThan(t.length, 24)
@@ -76,6 +76,12 @@ final class MotionTemplateTests: XCTestCase {
             } }
             print("DROP song \(id) bpm \(m.tempo.bpm) slots \(SongTemplate.make(m, seconds: 20, seed: 1)?.template.slots.count ?? 0) from \(SongTemplate.make(m, seconds: 20, seed: 1)?.from ?? -1)")
         }
+        // Moods of every length, with words that stay inside the video and in order.
+        let n = try await BeatMap.of(XCTUnwrap(Music.url("drop-night")))
+        for seed in 1...8 { for s in [15.0, 20, 30] {
+            let o = try XCTUnwrap(SongTemplate.make(n, seconds: s, seed: seed, mood: true, photos: seed % 2 == 0 ? 1 : 4)); XCTAssertNoThrow(try TemplateStore.check(o.template)); XCTAssertEqual(o.template.slots.last?.move?.hits.contains { $0.kind == .fadeout }, true)
+            let w = try XCTUnwrap(SongTemplate.lyrics("ඔයා නැති මේ රෑ අහස දිහා බලාගෙන", n, songFrom: o.from, start: 5, end: o.template.length - 0.4)); XCTAssertEqual(w.words.count, 7); XCTAssertLessThanOrEqual(w.end, o.template.length); XCTAssertTrue(zip(w.words, w.words.dropFirst()).allSatisfy { $0.t < $1.t })
+        } }
         let m = try await BeatMap.of(XCTUnwrap(Music.url("drop-phonk"))), a = SongTemplate.make(m, seconds: 20, seed: 1), b = SongTemplate.make(m, seconds: 20, seed: 2), c = SongTemplate.make(m, seconds: 20, seed: 1)
         XCTAssertNotEqual(a?.template.slots, b?.template.slots); XCTAssertEqual(a?.template.slots, c?.template.slots)
     }
