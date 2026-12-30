@@ -309,7 +309,8 @@ final class Props: @unchecked Sendable {
         guard let whole = make() else { return nil }
         let k = min(1, longest / max(whole.extent.width, whole.extent.height)), img = whole.transformed(by: CGAffineTransform(translationX: -whole.extent.minX, y: -whole.extent.minY)).transformed(by: CGAffineTransform(scaleX: k, y: k), highQualityDownsample: true), e = img.extent.integral
         func no() -> (front: MTLTexture, back: MTLTexture)? { pairs.setObject(NSNull(), forKey: key); return nil }
-        guard let mask = Props.mask(img) else { return no() }
+        guard let rough = Props.mask(img) else { return no() }
+        let mask = ImageWork.matrix(rough, r: (1.6, 1.6, 1.6), bias: (-0.3, -0.3, -0.3)).applyingFilter("CIColorClamp").cropped(to: e)
         let share = Props.share(mask); guard share > 0.03, share < 0.8 else { return no() }
         let cut = CIFilter.blendWithRedMask(); cut.inputImage = img; cut.maskImage = mask; cut.backgroundImage = CIImage.empty()
         let grown = mask.clampedToExtent().applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: max(2, e.width * 0.014)]).cropped(to: e)
@@ -333,7 +334,10 @@ final class Props: @unchecked Sendable {
         let e = img.extent, h = VNImageRequestHandler(ciImage: img); var b: CVPixelBuffer?
         let things = VNGenerateForegroundInstanceMaskRequest()
         if (try? h.perform([things])) != nil, let r = things.results?.first { b = try? r.generateScaledMaskForImage(forInstances: r.allInstances, from: h) }
-        if b == nil { let p = VNGeneratePersonSegmentationRequest(); p.qualityLevel = .accurate; p.outputPixelFormat = kCVPixelFormatType_OneComponent8; try? h.perform([p]); b = p.results?.first?.pixelBuffer }
+        // The person finder answers with noise when there is no one, so it is only asked about pictures with people in them.
+        let people = VNDetectHumanRectanglesRequest(), faces = VNDetectFaceRectanglesRequest()
+        if b == nil { try? h.perform([people, faces]) }
+        if b == nil, people.results?.isEmpty == false || faces.results?.isEmpty == false { let p = VNGeneratePersonSegmentationRequest(); p.qualityLevel = .accurate; p.outputPixelFormat = kCVPixelFormatType_OneComponent8; try? h.perform([p]); b = p.results?.first?.pixelBuffer }
         guard let b else { return nil }; let m = CIImage(cvPixelBuffer: b)
         return m.transformed(by: CGAffineTransform(scaleX: e.width / m.extent.width, y: e.height / m.extent.height)).cropped(to: e)
     }

@@ -60,7 +60,7 @@ final class MotionTemplateTests: XCTestCase {
     func testExport() async throws {
         let id = UUID(); defer { Store.delete(id) }; try FileManager.default.createDirectory(at: Store.folder(id), withIntermediateDirectories: true)
         var media: [Media] = []; for i in 0..<5 { media.append(try await Store.importMedia(try XCTUnwrap(Samples.url(i)), into: id)) }
-        let t = MotionTemplates.all[1], p = try await t.project(with: media, id: id), from = Date(), u = try await Exporter.run(p, quality: .full, fps: 30) { _ in }
+        let t = MotionTemplates.all[1], p = try await t.project(with: media, id: id), from = Date(), u = try await Exporter.run(p, quality: .hd, fps: 30) { _ in }
         let length = try await AVURLAsset(url: u).load(.duration).seconds; XCTAssertEqual(length, t.length, accuracy: 0.2); print("MOTION export \(String(format: "%.1f", Date().timeIntervalSince(from))) s for \(String(format: "%.1f", length)) s")
     }
 }

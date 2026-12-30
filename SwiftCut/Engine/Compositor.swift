@@ -81,8 +81,8 @@ final class Scene: @unchecked Sendable {
             me = Moves.Still(id: UUID().uuidString, big: x, wide: Double(p.extent.width), tall: Double(p.extent.height), focus: Props.shared.focus(p, key: "video-\(l.clip.media.file)-\(Int(l.clip.sourceStart))")); small = me
         }
         // The project's other photos, each once, starting after this one.
-        var rest: [Moves.Still] = [], seen: Set<String> = [l.clip.media.file]
-        if m.stage != .full, m.stage != .card, m.stage != .depth { for k in 1..<max(2, main.count) { let o = main[(at + k) % main.count]; if o.photo != nil, seen.insert(o.clip.media.file).inserted, let s = still(o, short) { rest.append(s) } } }
+        var rest: [Moves.Still] = [], seen = Set([l.photo].compactMap { $0 })
+        if m.stage != .full, m.stage != .card, m.stage != .depth { for k in 1..<max(2, main.count) { let o = main[(at + k) % main.count]; if let u = o.photo, seen.insert(u).inserted, let s = still(o, short) { rest.append(s) } } }
         let before = at > 0 && main[at - 1].photo != nil && (m.stage == .cube || m.stage == .slats || m.stage == .trio) ? still(main[at - 1], m.stage == .cube ? long : short) : nil
         let out = Moves.draw(m, me: me, small: small, others: rest, before: before, soft: { Props.shared.blurred($0) }, layers: {
             guard let u = l.photo else { return nil }; return Props.shared.layers(l.clip, u, longest: long) { self.picture(l, t: l.start, plain: true, frame: { _ in nil }) }
