@@ -23,10 +23,19 @@ struct BeatFlow: View {
     @State private var mood = false
     @State private var words = ""
     @State private var seconds = 20.0
-    private var plan: Project? {
-        guard !media.isEmpty, let a = song, let m = map else { return nil }
-        if dance, let p = SongTemplate.project(media, song: a, map: m, seconds: seconds, seed: seed, look: look, aspect: aspect, id: id, mood: mood, words: words) { return p }
-        return BeatSync.project(media, song: a, map: m, mode: mode, transition: joins == .none ? Transition() : Transition(kind: joins, duration: 0.35), look: look, aspect: aspect, id: id, name: a.name)
+    /// The video as it stands, worked out away from the screen each time something it depends on changes.
+    @State private var plan: Project?
+    @State private var planned = ""          // the recipe `plan` was made from
+    private var recipe: String { "\(seed)-\(mood)-\(words)-\(dance)-\(seconds)-\(mode.rawValue)-\(joins.rawValue)-\(look.rawValue)-\(aspect.rawValue)-\(media.map(\.file).joined())-\(map?.tempo.bpm ?? 0)-\(map?.beats.first?.t ?? 0)-\(map?.beats.count ?? 0)-\(song?.file ?? "")" }
+    private func work() async {
+        let now = recipe
+        guard !media.isEmpty, let a = song, let m = map else { plan = nil; return }
+        let (pics, dance, seconds, seed, mood, words, look, aspect, mode, joins, id) = (media, self.dance, self.seconds, self.seed, self.mood, self.words, self.look, self.aspect, self.mode, self.joins, self.id)
+        let p = await Task.detached(priority: .userInitiated) { () -> Project in
+            if dance, let p = SongTemplate.project(pics, song: a, map: m, seconds: seconds, seed: seed, look: look, aspect: aspect, id: id, mood: mood, words: words) { return p }
+            return BeatSync.project(pics, song: a, map: m, mode: mode, transition: joins == .none ? Transition() : Transition(kind: joins, duration: 0.35), look: look, aspect: aspect, id: id, name: a.name)
+        }.value
+        if !Task.isCancelled { plan = p; planned = now }
     }
     private var ready: Bool { plan != nil && media.count >= (dance ? 1 : 2) }
     var body: some View {
@@ -48,7 +57,7 @@ struct BeatFlow: View {
                         if dance {
                             Strip([false, true], now: mood, name: { $0 ? L("හැඟීම් (මූඩ්)", "Mood") : L("වේගවත්", "Fast") }) { mood = $0 }.padding(.horizontal, -18)
                             Strip([15.0, 20, 30, 45, 60], now: seconds, name: { L("තත්පර \(Int($0))", "\(Int($0)) s") }) { seconds = $0 }.padding(.horizontal, -18)
-                            if ready, let p = plan { PlanPlayer(project: p, key: "\(seed)-\(mood)-\(words)-\(seconds)-\(look.rawValue)-\(aspect.rawValue)-\(media.map(\.file).joined())-\(map?.tempo.bpm ?? 0)-\(map?.beats.first?.t ?? 0)-\(song?.file ?? "")").aspectRatio(aspect.size.width / aspect.size.height, contentMode: .fit).frame(maxHeight: 420).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+                            if ready, let p = plan { PlanPlayer(project: p, key: planned).aspectRatio(aspect.size.width / aspect.size.height, contentMode: .fit).frame(maxHeight: 420).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
                             TextField(L("සින්දුවේ වචන, ඕන නම් (එකින් එක පේනවා)", "Words to show one by one, if you like"), text: $words, axis: .vertical).lineLimit(1...4).font(.system(size: 15)).padding(12).background(Theme.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous)).accessibilityIdentifier("beatWords")
                             Button { Haptic.snap(); seed += 1 } label: { Label(L("වෙන විදියකට", "Another way"), systemImage: "dice") }.buttonStyle(BigButton(fill: Theme.raised, ink: Theme.text)).accessibilityIdentifier("beatShuffle")
                         } else { Strip(BeatSync.Mode.allCases.filter { $0 != .custom }, now: mode, name: \.name) { mode = $0 }.padding(.horizontal, -18)
@@ -64,7 +73,7 @@ struct BeatFlow: View {
         .overlay { if let busy { Busy(text: busy) } }.errorAlert($problem)
         .sheet(isPresented: $choosing) { NavigationStack { MusicList { s in choosing = false; take(s) }.padding(.top, 8).background(Theme.surface.ignoresSafeArea()).foregroundStyle(Theme.text).navigationTitle("Music").navigationBarTitleDisplayMode(.inline) }.preferredColorScheme(.dark) }
         .onChange(of: items) { _, l in guard !l.isEmpty else { return }; busy = L("ෆොටෝ ගන්නවා…", "Bringing in the photos…"); Task { defer { busy = nil }; do { media = try await bring(l, into: id) { _ in }; if let m = media.first { let k = m.width / max(1, m.height); if media.count == 1 || media.allSatisfy({ ($0.width > $0.height) == (m.width > m.height) }) { aspect = k > 1.3 ? .wide : .tall } } } catch { problem = error.localizedDescription } } }
-        .onDisappear { if !kept { Store.delete(id) } }.onAppear { if song == nil, let c = r.carried { take(c) } }
+        .task(id: recipe) { await work() }.onDisappear { if !kept { Store.delete(id) } }.onAppear { if song == nil, let c = r.carried { take(c) } }
         .task {
             // Test runs only: drawn scenes and one of our own songs.
             guard ProcessInfo.processInfo.arguments.contains("-song"), media.isEmpty else { return }
