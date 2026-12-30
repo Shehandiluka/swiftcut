@@ -15,3 +15,6 @@ The moods (`mood` in templates.py) are for one photo or a few: a dark opening of
 `SongTemplate` writes a template for any song. It finds the drop from loudness, then lays phrases of eight beats from the bundled templates over the song.
 
 Not done yet: neighbouring clips that are videos don't appear in the scenes with many pictures (wall, tunnel, carousel), only photos do.
+
+## Scores
+`Move.score` writes camera and light out cue by cue. The rhythm of the moods was measured, frame by frame, from a finished video of the kind people asked for: where it zooms, turns, mirrors, over-exposes and changes colour against the sound. Three openings (`opening` in templates.py) and seven palettes make the variations. On another song every cue that comes at once is moved onto the nearest thing heard in that song.
