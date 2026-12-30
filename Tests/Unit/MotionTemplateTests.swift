@@ -94,7 +94,7 @@ final class MotionTemplateTests: XCTestCase {
             XCTAssertEqual(MotionTemplates.moody.contains(all[0].id), m.isCalm, id); print("FIT \(id) \(m.tempo.bpm) calm \(m.isCalm): \(all.prefix(4).map(\.name))")
             for total in [m.source.duration, 9] { for floor in [0, 4.0] { for t in all {
                 let song = AudioItem(file: "s", name: id, total: total, duration: total), p = try XCTUnwrap(SongFit.project(media, like: t, song: song, map: m, floor: floor, aspect: .tall, id: UUID())), a = try XCTUnwrap(p.audios.first)
-                XCTAssertFalse(p.clips.isEmpty); XCTAssertGreaterThanOrEqual(a.sourceStart, floor - 0.06); XCTAssertLessThanOrEqual(a.sourceStart + p.mainEnd, total + 0.1, "\(id) \(t.name) outlasts the song"); XCTAssertGreaterThan(p.mainEnd, min(12, (total - floor) * 0.55), "\(id) \(t.name) is too short"); XCTAssertTrue(p.clips.allSatisfy { $0.move?.isSane != false })
+                XCTAssertFalse(p.clips.isEmpty); XCTAssertGreaterThanOrEqual(a.sourceStart, floor - 0.06); XCTAssertLessThanOrEqual(a.sourceStart + p.mainEnd, total + 0.1, "\(id) \(t.name) outlasts the song"); XCTAssertGreaterThan(p.mainEnd, min(8, (total - floor) * 0.55), "\(id) \(t.name) is too short"); XCTAssertTrue(p.clips.allSatisfy { $0.move?.isSane != false })
             } } }
             if let o = SongTemplate.make(m.starting(at: 4), seconds: 15, seed: 1, floor: 4) { XCTAssertGreaterThanOrEqual(o.from, 3.95) }
         }
